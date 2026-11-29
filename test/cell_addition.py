@@ -1,18 +1,16 @@
 #!/usr/bin/env python3
 """Generate and run a two-input Lean cell using Lode's scripted model."""
 
-import argparse
 import hashlib
 import json
 import os
 from pathlib import Path
 import platform
-import shutil
 import subprocess
 import tempfile
 
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[1]
 INTENT = "Generate an addition cell and a separate Lean program that uses it.\n"
 CONSTRAINTS = "Both inputs and the result are natural numbers. The effect row is empty.\n"
 
@@ -61,16 +59,10 @@ def main : List String → IO UInt32
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--binary", type=Path, default=ROOT / ".lake/build/bin/lode")
-    parser.add_argument("--linen", type=Path, default=ROOT / ".lake/packages/linen")
-    parser.add_argument("--output", type=Path, help="Copy the generated source project into a new directory")
-    args = parser.parse_args()
-    binary, linen = args.binary.resolve(), args.linen.resolve()
+    binary = ROOT / ".lake/build/bin/lode"
+    linen = (ROOT / ".lake/packages/linen").resolve()
     if not binary.is_file() or not linen.is_dir():
-        parser.error("build Lode with `lake build lode` or supply --binary and --linen")
-    if args.output is not None and args.output.exists():
-        parser.error("--output must name a new directory")
+        raise SystemExit("build Lode with `lake build lode` before running this test")
 
     with tempfile.TemporaryDirectory(prefix="lode-cell-addition-") as directory:
         work = Path(directory).resolve()
@@ -154,13 +146,6 @@ root = "Main"
             actual = run(program, str(left), str(right), cwd=project)
             assert actual == str(expected), (left, right, actual)
             print(f"{left} + {right} = {actual}")
-        if args.output is not None:
-            shutil.copytree(project, args.output, ignore=shutil.ignore_patterns(".git", ".lake"))
-            artifacts = args.output / "artifacts"
-            artifacts.mkdir()
-            shutil.copy2(artifact, artifacts)
-            shutil.copy2(manifest, artifacts)
-            print(f"Generated project copied to {args.output}")
 
 
 if __name__ == "__main__":

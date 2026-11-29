@@ -6,16 +6,17 @@ dependency pins (Linen 1.12.0, Liaison 0.6.0 SDK) are unchanged.
 
 ## Examples
 
+These examples are available in the [v0.5.1 source tree](https://github.com/typednotes/lode/tree/v0.5.1/Examples).
+
 - `Examples/client.py` — a standard-library-only Python HTTP client for Lode's
   API (sessions, cursors, questions, deadlines and `{status, body}` envelopes),
   covered by `test/python_client.py` in CI.
 - `Examples/guide/run.py` — a scripted, no-provider-key walkthrough: it builds
   Lode and the sibling Lun, generates a complete Lean project with functions and
   a graph in a disposable Git repository, and verifies the compiled Lun results.
-  See [the walkthrough](../Examples/guide/README.md).
 - `Examples/interactive/run.py` — an interactive conversation (`/demo`, then
   `/lun` to call the published functions and update graph inputs; `--real-model`
-  for your own tasks and revisions). See [its walkthrough](../Examples/interactive/README.md).
+  for your own tasks and revisions).
 - `Examples/graph_svg.py` — renders a compiled Lun graph's topology and latest
   node outcomes as a self-contained SVG (`viz`/`svg` at the interactive Lun
   prompt, `--svg` in the guide), covered by `test/graph_svg.py` in CI.

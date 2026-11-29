@@ -27,10 +27,6 @@ jobs:
           test: false
           build-args: "--wfail"
       - run: lake test
-      - name: Python HTTP client wire, cursor and lifecycle regressions
-        run: python3 test/python_client.py
-      - name: Example graph SVG topology and rendering regressions
-        run: python3 test/graph_svg.py
       - name: Real Lean language-server and bounded dispatcher regressions
         run: python3 test/lsp.py
       # A real agent loop over a real repository, with a scripted model.
@@ -40,7 +36,7 @@ jobs:
       - name: Operator settings and direct model key handoff
         run: python3 test/settings.py
       - name: Generate and run an addition cell
-        run: python3 Examples/cell-addition/test.py
+        run: python3 test/cell_addition.py
       - name: Export signed cells, executables, source packages and Git coordinates
         run: python3 test/output.py
       - name: Cell manifest and OpenPGP signing

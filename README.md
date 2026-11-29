@@ -65,7 +65,6 @@ native stdio command. [Architecture](docs/architecture/lode.md),
 - [Features](#features)
 - [Quick start](#quick-start)
 - [Native CLI](#native-cli)
-- [Python client and scripted example](#python-client-and-scripted-example)
 - [How a session goes](#how-a-session-goes)
 - [Tools](#tools)
 - [HTTP API](#http-api)
@@ -118,21 +117,11 @@ native stdio command. [Architecture](docs/architecture/lode.md),
 
 ## Quick start
 
-New to Lode? Start with the **[illustrated user guide](docs/user-guide.md)**:
-a no-key local demo, CLI and curl cookbooks, planning and steering, tool
-policies, compiler/LSP feedback, and typed functions and graphs for Lun.
+[Run the published image locally with Docker and curl](Examples/README.md).
+Use `Examples/run.sh` for interactive prompts and live progress. The demo keeps
+the session log and published Git commit in a directory under `/tmp`.
 
-For an automatically prepared, no-provider-key demonstration that generates a
-complete Lean project and validates a Lun graph, run
-`uv run Examples/guide/run.py`. See the
-[commented Python walkthrough](Examples/guide/README.md).
-
-For an interactive conversation and a prompt to test the published functions
-and graphs through Lun, run `uv run Examples/interactive/run.py`. Start with
-`/demo`, then `/lun`; add `--real-model` with `LODE_MODEL_*` configured to write
-and revise your own projects. See the [interactive walkthrough](Examples/interactive/README.md).
-At the Lun prompt, `viz basket` opens the compiled graph as an SVG in your
-browser; `svg basket` saves it. The guide also supports `--svg ./graph-svg --open-svg`.
+For development from source, see the [user guide](docs/user-guide.md).
 
 ### Build
 
@@ -147,15 +136,12 @@ lake test          # unit tests (#guard): every parser and pure rule
 test/e2e.sh                   # a real agent loop (scripted model) over a real repository
 python3 test/cli.py           # native stdin/stdout/stderr, local Git/Lake, resume and failures
 python3 test/settings.py      # TOML/JSON, Secrets, direct key handoff and compiled tool policy
-python3 Examples/cell-addition/test.py  # generate and run a Lean cell and consumer
+python3 test/cell_addition.py  # generate and run a Lean cell and consumer
 python3 test/output.py         # Git, source package, executable and signed Linen cell
 python3 test/cell_artifact.py   # native manifest digest and OpenPGP verification
 lake exe lode-mcp-smoke       # MCP stdio subprocess fixture
 python3 test/mcp_http.py       # MCP HTTP, discovery and finite SSE fixture
-python3 test/python_client.py # HTTP client wire shapes, cursors, questions, deadlines and errors
-python3 test/graph_svg.py     # graph SVG topology, outcomes, escaping and exports
 python3 test/pi_parity.py      # opt-in comparison with a locally installed Pi
-uv run Examples/guide/run.py --quiet # real Python → Lode → Git/Lean/LSP → Lun graph pipeline
 test/liaison.sh               # GitHub, GitLab and the model through a mock liaison
 python3 test/native.py .lake/build/bin/lode  # native APIs and writer policy, no paid model
 test/lun.sh ../lun ../linen   # with the coordinated Lun/Linen source checkouts
@@ -265,33 +251,6 @@ Cell output builds and signs a Linen v2 worker with a compiler build record.
 To copy an existing signed package after verification, use `--package DIR
 --admission admission.json`. [Compiler and admission records](docs/cell-output.md).
 
-## Python client and scripted example
-
-```sh
-uv run Examples/guide/run.py
-uv run Examples/guide/run.py --quiet
-```
-
-The Rich-formatted client automatically starts local Lode and the sibling Lun
-service, then uses a scripted model to **generate a complete Lean project from
-a README-only repository**. It checks source types through Lake and Lean LSP,
-publishes code and `lun.json`, verifies a real Lun graph diagnostic and repair,
-and calls the compiled functions/graph. Python then retains the graph's JSON
-state and verifies input updates directly against Lun. No provider key is needed.
-
-Use `--lun ../lun --linen ../linen` for coordinated source checkouts,
-`--skip-build` for existing binaries, and `--keep` to retain local artifacts.
-With `LODE_MODEL_*` configured, `--real-model` asks the model to generate the
-same project under the same caller-owned contracts and runtime assertions.
-The [example walkthrough](Examples/guide/README.md) documents prerequisites
-and comments each stage; the [user guide](docs/user-guide.md#the-python-cookbook)
-includes reusable session, log-following and question/answer recipes.
-
-[`Examples/client.py`](Examples/client.py) is a standard-library-only HTTP client
-for attaching to an existing Lode service. Session helpers preserve server
-request fields and expose HTTP errors as `ApiError`; raw requests return
-`{status, body}` envelopes, as in Lun's Python examples.
-
 ## How a session goes
 
 ```
@@ -372,8 +331,9 @@ rebuild the project from the repository alone.
 | `GET /v0/model-oauth/callback` | Browser authorization callback. A valid state and PKCE exchange set `modelOAuthConnected` on the session |
 | `GET /v0/sessions/{id}/diff` | unpublished changes, `text/plain` |
 
-With `LODE_TOKEN` set, every route but `/_health` needs
-`Authorization: Bearer {token}`. Errors are `{"error": "…"}`.
+With `LODE_TOKEN` set, send `Authorization: Bearer {token}` to the session
+routes. The health check is public, and the OAuth callback authenticates with
+its one-time state and PKCE exchange. Errors are `{"error": "…"}`.
 
 ### Creating a session
 
@@ -547,15 +507,8 @@ Notes:
   image locally.
 - `podman` takes the same commands.
 
-Standalone, for trying lode without liaison (a public repository, read-only,
-and a model key sent directly to the provider):
-
-```sh
-docker run --rm -p 127.0.0.1:8080:8080 -v lode:/var/lib/lode \
-  -e LODE_TOKEN=dev \
-  -e LODE_MODEL_NAME=claude-sonnet-4-5 -e LODE_MODEL_API_KEY="$ANTHROPIC_API_KEY" \
-  ghcr.io/typednotes/lode:0.4.2
-```
+For a standalone server with a direct model and local Git, see the
+[Docker and curl walkthrough](Examples/README.md).
 
 ### Building the image
 

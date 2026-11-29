@@ -66,5 +66,5 @@ Liaison, Lun and Typednotes. Pure guards live in
 process tests are [`test/settings.py`](test/settings.py),
 [`test/McpSmoke.lean`](test/McpSmoke.lean), [`test/mcp_http.py`](test/mcp_http.py),
 and [`test/cell_artifact.py`](test/cell_artifact.py). The
-[addition example](Examples/cell-addition/README.md) builds a cell's native
+[`test/cell_addition.py`](test/cell_addition.py) builds a cell's native
 library, verifies its manifest and runs its consumer from a published local Git commit.

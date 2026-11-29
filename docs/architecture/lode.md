@@ -6,10 +6,10 @@ session loop. File tools operate under the checkout capability, shell
 commands run as bounded subprocesses, `check` builds Lake targets, and `lsp`
 returns Lean diagnostics, hovers, definitions, goals, and completions. Run
 one container per trust domain because project code and shell commands run
-with the container's privileges. For an application that follows a server
-session over HTTP, see the Python client and scripted examples.
+with the container's privileges. The local walkthrough follows an HTTP session
+with curl and inspects the published Git commit on the host.
 [`Lode/Session.lean`](../../Lode/Session.lean), [`Lode/ToolPolicy.lean`](../../Lode/ToolPolicy.lean),
-[`Lode/Lsp.lean`](../../Lode/Lsp.lean), [`Examples/client.py`](../../Examples/client.py),
+[`Lode/Lsp.lean`](../../Lode/Lsp.lean), [local walkthrough](../../Examples/README.md),
 [Pi's extension API](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/extensions.md).
 
 ![Lode connects shell or HTTP clients to a Lean session, runs workspace tools and compiled extensions, and hands published source to Lun](figures/lode-runtime.svg)
@@ -168,9 +168,9 @@ The signed identity is a producer declaration. Lun still needs to attest
 the checked source and compiled payload, verify the signature and ABI at
 admission, and enforce fresh authority for each run. The shared transport
 archive and content-addressed storage contract are open work.
-The addition example builds a native static library from a published Git
+The integration test builds a native static library from a published Git
 commit, verifies its manifest and runs a separate consumer. [`Lode/Cell.lean`](../../Lode/Cell.lean),
-[addition example](../../Examples/cell-addition/README.md),
+[`test/cell_addition.py`](../../test/cell_addition.py),
 [GnuPG signature verification](https://www.gnupg.org/documentation/manuals/gnupg/gpgv.html).
 
 ### Shared cell package and invocation

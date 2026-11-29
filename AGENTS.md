@@ -25,7 +25,7 @@ the user's actions.
 | --- | --- |
 | Install | Lean toolchain from `lean-toolchain` via [elan](https://github.com/leanprover/elan); `git`, `bash`, `jq` and linen's native build dependencies (see `Dockerfile`); `lake build` fetches the dependencies pinned in `lake-manifest.json` |
 | Type-check | `lake build --wfail` |
-| Test | `lake test`; `bash ci/test-require-main-ci.sh`; `test/e2e.sh`; `python3 test/cli.py`; `python3 test/python_client.py`; `python3 test/graph_svg.py`; `python3 test/lsp.py`; `test/liaison.sh`; `python3 test/native.py .lake/build/bin/lode`; `test/lun.sh ../lun ../linen` (see Running tests) |
+| Test | `lake test`; `bash ci/test-require-main-ci.sh`; `test/e2e.sh`; `python3 test/cli.py`; `python3 test/lsp.py`; `test/liaison.sh`; `python3 test/native.py .lake/build/bin/lode`; `test/lun.sh ../lun ../linen` (see Running tests) |
 | Lint | `lake lint --builtin-only` (built-in checks) |
 | Build / release | `lake build lode`; `docker build -t lode .`; release: a `v*.*.*` tag push triggers `.github/workflows/docker-publish.yml` (push only when explicitly requested) |
 | CLI (applications) | `lake exe lode --help` |
@@ -400,7 +400,7 @@ lake exe lode-mcp-smoke      # compiled MCP extension subprocess
 python3 test/mcp_http.py     # compiled Streamable HTTP extension
 python3 test/cell_artifact.py # digest and OpenPGP verification with a disposable keyring
 python3 test/output.py       # all four session outputs, including signed Linen cells
-python3 Examples/cell-addition/test.py # published Lean cell and consumer
+python3 test/cell_addition.py # published Lean cell and consumer
 python3 test/pi_parity.py    # opt-in comparison with a locally installed Pi
 test/e2e.sh                   # scripted model, file:// repository, real git/lake
 test/liaison.sh               # GitHub/GitLab/Anthropic through test/mock_liaison.py
