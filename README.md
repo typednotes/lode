@@ -29,6 +29,11 @@ signature ending in linen's `Eff`), **graphs** wiring them, and the `lun.json`
 declaring both. A session is done when lun builds the published commit and the
 functions and graphs answer as intended.
 
+**Lode 0.7.0** adds browser OAuth, MCP over Streamable HTTP, and signed
+Linen cell exports. It replaces the Python demos and test harness with
+[one scripted addition-cell walkthrough](Examples/cell-addition/README.md)
+and a Lean/Bash test suite. See the [changelog](CHANGELOG.md#070--2026-12-03).
+
 **Lode 0.6.0** adds operator settings, managed and session-local model keys,
 compiled Lean extensions and an MCP stdio adapter. See the
 [release notes](docs/release-0.6.0.md). **Lode 0.5.1** introduced runnable

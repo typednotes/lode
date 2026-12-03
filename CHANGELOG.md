@@ -7,6 +7,8 @@ Releases before 0.5.1 are described in their git tags and in `docs/release-*.md`
 
 ## [Unreleased]
 
+## [0.7.0] — 2026-12-03
+
 ### Added
 
 - Browser OAuth with PKCE and refresh for an operator-configured, bearer-compatible
