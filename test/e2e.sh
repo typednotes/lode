@@ -16,7 +16,8 @@ set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/.." && pwd)"
-port="${LODE_E2E_PORT:-$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')}"
+(cd "$root" && lake build lode lode-test-fixture >/dev/null)
+port="${LODE_E2E_PORT:-$("$root/.lake/build/bin/lode-test-fixture" port)}"
 work="$(mktemp -d /tmp/lode-e2e.XXXXXX)"
 base="http://127.0.0.1:$port"
 toolchain="$(cat "$root/lean-toolchain")"
@@ -44,7 +45,6 @@ git clone -q --bare "$seed" "$work/remote.git"
 remote="file://$work/remote.git"
 
 # ── lode ────────────────────────────────────────────────────────────────────
-(cd "$root" && lake build lode >/dev/null)
 start_lode() {
   LODE_WORKDIR="$work/lode" LODE_PORT="$port" LODE_ALLOW_LOCAL=1 LODE_TOKEN=secret LODE_MODEL_API_KEY=sk-leak \
     "$root/.lake/build/bin/lode" >>"$work/lode.log" 2>&1 &
@@ -198,23 +198,30 @@ check6 "a read through a link out of the workspace is refused" 4 '.isError and (
 [ ! -e /tmp/lode-escape ] || fail "the escape wrote a file"
 
 # ── Steering: a message sent during a run reaches the model between steps ───
-script='[{"calls": [{"name": "bash", "arguments": {"command": "sleep 2"}}]}, {"text": "first"}, {"text": "second"}]'
+script='[{"calls": [{"name": "bash", "arguments": {"command": "touch steering-entered; for i in $(seq 200); do [ ! -f steering-release ] || exit 0; sleep .05; done; exit 1"}}]}, {"text": "first"}, {"text": "second"}]'
 id3="$(session "$script")"
 api POST "/v0/sessions/$id3/messages" '{"text": "start"}' >/dev/null
-sleep 0.5
+steering="$work/lode/sessions/$id3/checkout/lean"
+for _ in $(seq 100); do [ ! -f "$steering/steering-entered" ] || break; sleep .05; done
+[ -f "$steering/steering-entered" ] || fail "steering tool did not start"
 expect "a message during a run is queued" 202 '.queued == true' \
   "$(api POST "/v0/sessions/$id3/messages" '{"text": "also this"}')"
+touch "$steering/steering-release"
 log="$(wait_idle "$id3")"
+jq -e '[.entries[] | select(.type == "tool_results") | .results[]][0].isError == false' <<<"$log" >/dev/null \
+  || fail "the steering tool did not finish normally"
 jq -e '[.entries[] | select(.type != "event") | .type] == ["user", "assistant", "tool_results", "user", "assistant"]' <<<"$log" >/dev/null \
   || fail "the queued message follows the tool results: $(jq -c '[.entries[] | .type]' <<<"$log")"
 jq -e '[.entries[] | select(.type == "user")][1].text == "also this"' <<<"$log" >/dev/null || fail "the steering text"
 pass "steering"
 
 # ── Abort ───────────────────────────────────────────────────────────────────
-script='[{"calls": [{"name": "bash", "arguments": {"command": "sleep 60"}}]}, {"text": "never"}]'
+script='[{"calls": [{"name": "bash", "arguments": {"command": "touch abort-entered; sleep 60"}}]}, {"text": "never"}]'
 id4="$(session "$script")"
 api POST "/v0/sessions/$id4/messages" '{"text": "wait"}' >/dev/null
-sleep 0.5
+abort_marker="$work/lode/sessions/$id4/checkout/lean/abort-entered"
+for _ in $(seq 100); do [ ! -f "$abort_marker" ] || break; sleep .05; done
+[ -f "$abort_marker" ] || fail "abort tool did not start"
 expect "abort" 202 '.aborting == true' "$(api POST "/v0/sessions/$id4/abort")"
 t0=$(date +%s)
 log="$(wait_idle "$id4")"

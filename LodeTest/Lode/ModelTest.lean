@@ -88,7 +88,8 @@ def omsgs := (oreq.getObjValAs? (Array Json) "messages").toOption.getD #[]
   fun c => (Config.ofJson (toJson c)).toOption.map fun c' => (c'.api, c'.name, c'.baseUrl, c'.maxTokens)) ==
   some (.anthropic, "claude", "https://api.anthropic.com/v1", 8192)
 
-#guard retryable 429 && retryable 529 && retryable 500 && !retryable 400 && !retryable 401
+#guard [408, 429, 500, 529].all retryPolicy.retryStatus
+#guard ![400, 401].any retryPolicy.retryStatus
 
 -- Every declared provider can be carried by a model warrant. Classifiers are
 -- deliberately excluded: they use the app's typed /systemone endpoint.

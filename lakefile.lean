@@ -37,6 +37,10 @@ lean_exe lode where
 lean_exe «lode-native-smoke» where
   root := `test.NativeBrokerSmoke
 
--- Native MCP stdio fixture, kept out of release builds.
-lean_exe «lode-mcp-smoke» where
-  root := `test.McpSmoke
+-- Local protocol fixtures and test subprocesses, not part of release builds.
+lean_lib TestFixtures where
+  roots := #[`test.Fixture, `test.LiaisonFixture, `test.LspFixture, `test.LspSmoke,
+    `test.McpSmoke, `test.NativeFixture, `test.PiFixture, `test.SettingsFixture]
+
+lean_exe «lode-test-fixture» where
+  root := `test.Main

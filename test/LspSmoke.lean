@@ -4,7 +4,8 @@ import Lode.Tools
 
 open Lean (Json toJson)
 
-def main : IO Unit := do
+/-- Drive one real, policy-checked LSP request from stdin. -/
+def Test.LspSmoke.run : IO Unit := do
   let request ← IO.ofExcept ((Json.parse (← (← IO.getStdin).getLine)).mapError IO.userError)
   let root : String ← IO.ofExcept ((request.getObjValAs? String "root").mapError IO.userError)
   let project := (request.getObjValAs? (List String) "project").toOption.getD []

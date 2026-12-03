@@ -27,30 +27,8 @@ jobs:
           test: false
           build-args: "--wfail"
       - run: lake test
-      - name: Python HTTP client wire, cursor and lifecycle regressions
-        run: python3 test/python_client.py
-      - name: Example graph SVG topology and rendering regressions
-        run: python3 test/graph_svg.py
-      - name: Real Lean language-server and bounded dispatcher regressions
-        run: python3 test/lsp.py
-      # A real agent loop over a real repository, with a scripted model.
-      - run: test/e2e.sh
-      - name: Native stdin/stdout/stderr CLI over local Git
-        run: python3 test/cli.py
-      - name: Operator settings and direct model key handoff
-        run: python3 test/settings.py
-      - name: Generate and run an addition cell
-        run: python3 Examples/cell-addition/test.py
-      - name: Export signed cells, executables, source packages and Git coordinates
-        run: python3 test/output.py
-      - name: Cell manifest and OpenPGP signing
-        run: python3 test/cell_artifact.py
-      - name: Compiled MCP extension over stdio and HTTP
-        run: |
-          lake exe lode-mcp-smoke
-          python3 test/mcp_http.py
-      # The GitHub/GitLab and model paths, against a mock liaison.
-      - run: test/liaison.sh
+      - name: Lean and Bash integration suites
+        run: bash test/run.sh
 
   # lode against real Lun on Lean 4.36, with a Linen checkout for the test
   # project's path dependency, both next to lode as `test/lun.sh` expects.

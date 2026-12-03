@@ -19,6 +19,22 @@ Releases before 0.5.1 are described in their git tags and in `docs/release-*.md`
 - `lode output` exports a published session as a Linen v2 cell by default,
   or as a Lake executable, an immutable Git reference, or a source archive.
 
+### Changed
+
+- Separate model transport, reply decoding and retries without changing provider behavior.
+- Run the repository's tests with Lean and Bash, without Python.
+- Consolidate runnable examples into a scripted addition-cell walkthrough.
+
+### Removed
+
+- Retire the Python HTTP client, interactive graph demo, bundled SVG renderer,
+  and separate container demo.
+
+### Fixed
+
+- Queue plain steering messages while a tool runs, without waiting for the
+  tool-policy lock.
+
 ## [0.6.2] — 2026-11-27
 
 ### Changed

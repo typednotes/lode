@@ -213,7 +213,7 @@ sessions have in-process locking, not cross-process coordination.
 
 ```sh
 lake test
-python3 test/cli.py
+bash test/cli.sh
 test/e2e.sh
 ```
 

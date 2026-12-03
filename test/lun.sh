@@ -18,7 +18,8 @@ here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/.." && pwd)"
 lun_dir="$(cd "${1:-$root/../lun}" && pwd)"
 linen="$(cd "${2:-$root/../linen}" && pwd)"
-free_port() { python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'; }
+(cd "$root" && lake build lode-test-fixture >/dev/null)
+free_port() { "$root/.lake/build/bin/lode-test-fixture" port; }
 port="$(free_port)"; lun_port="$(free_port)"
 work="$(mktemp -d "${TMPDIR:-/tmp}/lode-lun.XXXXXX")"
 base="http://127.0.0.1:$port"

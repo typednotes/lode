@@ -7,9 +7,9 @@ commands run as bounded subprocesses, `check` builds Lake targets, and `lsp`
 returns Lean diagnostics, hovers, definitions, goals, and completions. Run
 one container per trust domain because project code and shell commands run
 with the container's privileges. For an application that follows a server
-session over HTTP, see the Python client and scripted examples.
+session over HTTP, see the [user guide](../user-guide.md).
 [`Lode/Session.lean`](../../Lode/Session.lean), [`Lode/ToolPolicy.lean`](../../Lode/ToolPolicy.lean),
-[`Lode/Lsp.lean`](../../Lode/Lsp.lean), [`Examples/client.py`](../../Examples/client.py),
+[`Lode/Lsp.lean`](../../Lode/Lsp.lean),
 [Pi's extension API](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/extensions.md).
 
 ![Lode connects shell or HTTP clients to a Lean session, runs workspace tools and compiled extensions, and hands published source to Lun](figures/lode-runtime.svg)
@@ -73,6 +73,11 @@ warrant takes precedence. The app can replace short-lived warrants through
 `PUT /v0/sessions/{id}/credentials`. Liaison can refresh supported upstream
 OAuth credentials while servicing an operation. [`Lode/Server.lean`](../../Lode/Server.lean),
 [Liaison credential formats](https://github.com/typednotes/liaison#credential-formats).
+
+The [model client](../../Lode/Model.lean) normalizes direct and brokered
+responses into the same status, body, and retry delay. A shared decoder
+classifies failures; one bounded retry loop handles backoff and cancellation
+between attempts.
 
 ### Browser OAuth
 
@@ -191,12 +196,11 @@ worker now, and direct integration with Lun's compiler is tracked in TODO.
 
 ## Verification
 
-Use `lake build --wfail` and `lake test` for contracts in Lean. Run
-`python3 test/settings.py` to exercise a real service, a temp Git repository,
-Secrets rotation, both startup formats, browser OAuth, and direct key handoff.
-Run `lake exe lode-mcp-smoke` and `python3 test/mcp_http.py` for MCP, and
-`python3 test/cell_artifact.py` for manifest and OpenPGP checks. The existing CLI, LSP,
-mock Liaison and Lun integration suites cover the remaining current paths.
-`python3 test/pi_parity.py` compares tool execution, result replay and
-session resume with Pi against a shared scripted localhost provider. Live
-provider SSO conformance remains open. [Test commands](../../README.md#test).
+Use `lake build --wfail` and `lake test` for contracts in Lean. The local
+integration suite (`bash test/run.sh`) runs real Git/Lake and language-server
+processes, with Lean fixtures for direct model, Liaison, Secrets, OAuth and
+MCP traffic. Bash checks CLI behavior, signed artifacts, and the published
+addition cell. `bash test/run.sh --pi` compares tool execution, result replay
+and session resume with an installed Pi against a shared scripted local
+provider. Live provider SSO conformance remains open.
+[Test commands](../../README.md#test).

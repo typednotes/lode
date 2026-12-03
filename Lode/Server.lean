@@ -109,21 +109,24 @@ private def message (s : Session) (req : Network.WebApp.Request) : IO Network.We
   let m ← match MessageRequest.parse j with
     | .ok m => pure m
     | .error e => return error 400 e
-  let repo := (← s.info.get).source.repo
-  let creds ← match m.credentials.mapM (·.check repo) with
-  | .error e => return error 400 e
-  | .ok creds => pure (creds.getD {})
-  let execution ← match m.execution.mapM Runtime.Context.parse with
+  -- Text alone has no authority to update. Waiting for the tool-policy lock
+  -- here could hold steering until after the next model step has begun.
+  if m.credentials.isSome || m.tools.isSome || m.agent.isSome || m.execution.isSome then
+    let repo := (← s.info.get).source.repo
+    let creds ← match m.credentials.mapM (·.check repo) with
+    | .error e => return error 400 e
+    | .ok creds => pure (creds.getD {})
+    let execution ← match m.execution.mapM Runtime.Context.parse with
     | .error e => return error 400 e
     | .ok execution => pure execution
-  let execution ← match execution with
-    | none => pure none
-    | some context =>
-      let some caller := executionCaller s.cfg req | return error 401 "trusted execution requires authenticated caller configuration"
-      pure (some (context.authenticate caller))
-  match ← s.updateAccess creds m.tools m.agent execution false with
-  | .error e => return error (if e == "the agent cannot change during a run" then 409 else 400) e
-  | .ok _ => pure ()
+    let execution ← match execution with
+      | none => pure none
+      | some context =>
+        let some caller := executionCaller s.cfg req | return error 401 "trusted execution requires authenticated caller configuration"
+        pure (some (context.authenticate caller))
+    match ← s.updateAccess creds m.tools m.agent execution false with
+    | .error e => return error (if e == "the agent cannot change during a run" then 409 else 400) e
+    | .ok _ => pure ()
   let queued ← if m.controlOnly == some true then pure false else s.send m.text m.messageKey
   return json 202 (Json.mkObj [("queued", toJson queued), ("session", ← s.status)])
 

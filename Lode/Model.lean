@@ -795,72 +795,86 @@ inductive Transport where
 def retryPolicy : Network.HTTP.Client.RetryPolicy :=
   { maxAttempts := 4, baseDelayMillis := 2000, maxDelayMillis := 60000 }
 
-/-- An HTTP status worth retrying (linen's default: `408`, `429`, `5xx` —
-    Anthropic's `529 overloaded` included). -/
-def retryable (status : Nat) : Bool := retryPolicy.retryStatus status
-
 /-- A failed call, whether trying again may help, and after how long the
     server asked to be retried (`Retry-After`, in milliseconds). -/
-structure Failure where
+private structure Failure where
   message : String
   retry : Bool
   retryAfterMs : Option Nat := none
 
-/-- One attempt: the request body is sent, the answer read. -/
-private def attempt (cfg : Config) (t : Transport) (body : Json) (context : Liaison.NativeContext) (timeoutMs : Nat) :
-    IO (Except Failure Reply) := do
-  let redact (message : String) := match t with
-    | .direct key => if key.isEmpty then message else message.replace key "[redacted]"
-    | _ => message
-  let path := match cfg.api with
+/-- The upstream response, independent of how it reached Lode. -/
+private structure ProviderResponse where
+  status : Nat
+  body : String
+  retryAfterMs : Option Nat
+
+/-- Hide the operator key in errors from the direct endpoint. -/
+private def Transport.redact (t : Transport) (message : String) : String :=
+  match t with
+  | .direct key => if key.isEmpty then message else message.replace key "[redacted]"
+  | _ => message
+
+/-- The model identifier expected by both the direct endpoint and the broker. -/
+private def Config.wireModel (cfg : Config) : String :=
+  if cfg.api == .gemini && cfg.name.startsWith "models/" then (cfg.name.drop 7).toString
+  else cfg.name
+
+/-- Only the direct transport constructs a provider URL. -/
+private def Config.directUrl (cfg : Config) : String :=
+  cfg.baseUrl ++ (match cfg.api with
     | .anthropic | .pi => "/messages"
     | .responses => "/responses"
-    | .gemini =>
-      let name := if cfg.name.startsWith "models/" then (cfg.name.drop 7).toString else cfg.name
-      "/models/" ++ Network.HTTP.Types.urlEncode name ++ ":generateContent"
-    | _ => "/chat/completions"
-  let url := cfg.baseUrl ++ path
-  let answer : Except Failure (Nat × String × Option Nat) ← try
-      match t with
-      | .liaison base creds =>
-        let _ ← IO.ofExcept ((checkProtocol creds.provider cfg).mapError IO.userError)
-        let fields ← IO.ofExcept ((body.getObj?).mapError IO.userError)
-        -- The selector fixes the model. The broker derives auth/URL and decides
-        -- which inline local function tools the operation supports.
-        let payload := Json.mkObj (fields.toList.filter (fun pair => pair.1 != "model"))
-        let model := if cfg.api == .gemini && cfg.name.startsWith "models/" then (cfg.name.drop 7).toString else cfg.name
-        let u ← Liaison.inference base creds model payload context timeoutMs
-        -- The provider's answer, relayed by liaison with its headers.
-        pure (.ok (u.status.toNat, Liaison.text u,
-          (u.header? "retry-after").bind Network.HTTP.Client.parseRetryAfterMillis))
-      | .direct key =>
-        let auth := if cfg.api == .anthropic then [("x-api-key", key), ("anthropic-version", "2023-06-01")]
-          else if cfg.api == .gemini then [("x-goog-api-key", key)]
-          else [("authorization", s!"Bearer {key}")]
-        let a ← Http.request .POST url ([("content-type", "application/json")] ++ auth)
-          (some body.compress) timeoutMs
-        pure (.ok (Http.status a, Http.text a, Network.HTTP.Client.retryAfterMillis a))
-      | .none => pure (.error { message := "no transport for this model", retry := false })
-    catch e => pure (.error { message := redact (toString e), retry := !(toString e).startsWith "liaison refused" })
-  match answer with
-  | .error f => return .error f
-  | .ok (status, text, retryAfterMs) =>
-    if status != 200 then
-      let text := redact text
-      let snippet := if text.length > 1000 then (text.take 1000).toString ++ "…" else text
-      return .error { message := s!"the model API answered {status}: {snippet}", retry := retryable status,
-                      retryAfterMs }
+    | .gemini => "/models/" ++ Network.HTTP.Types.urlEncode cfg.wireModel ++ ":generateContent"
+    | _ => "/chat/completions")
+
+/-- Send one request and normalize the upstream status, body and retry advice. -/
+private def Transport.request (t : Transport) (cfg : Config) (body : Json)
+    (context : Liaison.NativeContext) (timeoutMs : Nat) : IO (Except Failure ProviderResponse) := do
+  try
+    match t with
+    | .liaison base creds =>
+      let _ ← IO.ofExcept ((checkProtocol creds.provider cfg).mapError IO.userError)
+      let fields ← IO.ofExcept ((body.getObj?).mapError IO.userError)
+      -- The broker selects the model and owns auth, routing and tool authority.
+      let payload := Json.mkObj (fields.toList.filter (fun pair => pair.1 != "model"))
+      let u ← Liaison.inference base creds cfg.wireModel payload context timeoutMs
+      return .ok { status := u.status.toNat, body := Liaison.text u
+                   retryAfterMs := (u.header? "retry-after").bind Network.HTTP.Client.parseRetryAfterMillis }
+    | .direct key =>
+      let auth := match cfg.api with
+        | .anthropic => [("x-api-key", key), ("anthropic-version", "2023-06-01")]
+        | .gemini => [("x-goog-api-key", key)]
+        | _ => [("authorization", s!"Bearer {key}")]
+      let a ← Http.request .POST cfg.directUrl ([("content-type", "application/json")] ++ auth)
+        (some body.compress) timeoutMs
+      return .ok { status := Http.status a, body := Http.text a
+                   retryAfterMs := Network.HTTP.Client.retryAfterMillis a }
+    | .none => return .error { message := "no transport for this model", retry := false }
+  catch e =>
+    let message := toString e
+    return .error { message := t.redact message, retry := !message.startsWith "liaison refused" }
+
+/-- Decode a provider response and classify failures without performing IO. -/
+private def ProviderResponse.decode (response : ProviderResponse) (cfg : Config)
+    (redact : String → String) : Except Failure Reply := do
+  if response.status != 200 then
+    let text := redact response.body
+    let snippet := if text.length > 1000 then (text.take 1000).toString ++ "…" else text
+    throw { message := s!"the model API answered {response.status}: {snippet}"
+            retry := retryPolicy.retryStatus response.status
+            retryAfterMs := response.retryAfterMs }
+  let reply ←
     if cfg.api == .pi then
-      return (piReply text (some cfg)).mapError fun m => { message := redact m, retry := false }
-    match Json.parse text with
-    | .error e => return .error { message := s!"the model's answer is not JSON: {redact e}", retry := true }
-    | .ok j =>
-      let r := match cfg.api with
-        | .anthropic => anthropicReply j
-        | .responses => responsesReply j
-        | .gemini => geminiReply j
-        | _ => openaiReply j
-      return r.mapError fun m => { message := redact m, retry := false }
+      pure (piReply response.body (some cfg))
+    else do
+      let json ← (Json.parse response.body).mapError fun e =>
+        { message := s!"the model's answer is not JSON: {redact e}", retry := true }
+      pure (match cfg.api with
+        | .anthropic => anthropicReply json
+        | .responses => responsesReply json
+        | .gemini => geminiReply json
+        | _ => openaiReply json)
+  reply.mapError fun m => { message := redact m, retry := false }
 
 /-- Sleep `ms` milliseconds in short slices, returning early (with `true`)
     once `abort` is set. -/
@@ -869,6 +883,21 @@ private def sleepUnlessAborted (ms : Nat) (abort : IO.Ref Bool) : IO Bool := do
     if ← abort.get then return true
     IO.sleep 200
   abort.get
+
+/-- Retry a completion attempt without knowing how it was sent or decoded.
+    `remaining` counts retries after this attempt. -/
+private def completeWithRetry (attempt : IO (Except Failure Reply)) (abort : IO.Ref Bool)
+    (number : Nat) (remaining : Nat) : IO Reply := do
+  match ← attempt with
+  | .ok reply => return reply
+  | .error failure =>
+    match remaining with
+    | 0 => throw (IO.userError failure.message)
+    | retries + 1 =>
+      unless failure.retry do throw (IO.userError failure.message)
+      let delay ← Network.HTTP.Client.delayFor retryPolicy number failure.retryAfterMs
+      if ← sleepUnlessAborted delay abort then throw (IO.userError "aborted")
+      completeWithRetry attempt abort (number + 1) retries
 
 /-- Retired or never-authorized tool exchanges cannot be replayed under a new
     broker allowlist. Recover after the last such complete exchange, retaining
@@ -906,18 +935,12 @@ def complete (cfg : Config) (t : Transport) (system : String) (tools : Array Too
     | .gemini => geminiRequest cfg system tools msgs
     | .pi => piRequest cfg system tools msgs sessionId
     | _ => openaiRequest cfg system tools msgs
-  let mut last := ""
   let context : Liaison.NativeContext :=
     { sessionId := sessionId
       initiator := actualInitiator }
-  for n in [1:retryPolicy.maxAttempts + 1] do
-    match ← attempt cfg t body context timeoutMs with
-    | .ok r => return r
-    | .error f =>
-      last := f.message
-      unless f.retry && n < retryPolicy.maxAttempts do break
-      let delay ← Network.HTTP.Client.delayFor retryPolicy n f.retryAfterMs
-      if ← sleepUnlessAborted delay abort then throw (IO.userError "aborted")
-  throw (IO.userError last)
+  let attempt := do
+    let response ← t.request cfg body context timeoutMs
+    return response.bind fun r => r.decode cfg t.redact
+  completeWithRetry attempt abort 1 (retryPolicy.maxAttempts - 1)
 
 end Lode.Model

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # End-to-end test of lode's production paths, against a mock liaison
-# (test/mock_liaison.py): a private GitHub repository opened and published
+# (test/LiaisonFixture.lean): a private GitHub repository opened and published
 # through liaison's native read/compare-and-publish operations, the same
 # on GitLab, the model reached through liaison with
 # its own warrant (Anthropic's wire format), a push race refused, and an
@@ -10,12 +10,13 @@
 #
 # lode runs in production mode (no LODE_ALLOW_LOCAL): the repository URLs
 # are real github.com / gitlab.com ones; only liaison is fake. Needs git,
-# jq, curl, python3.
+# jq, curl and the Lean toolchain.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/.." && pwd)"
-free_port() { python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'; }
+(cd "$root" && lake build lode-test-fixture >/dev/null)
+free_port() { "$root/.lake/build/bin/lode-test-fixture" port; }
 port="$(free_port)"; lport="$(free_port)"
 work="$(mktemp -d "${LODE_TEST_TMP:-${TMPDIR:-/tmp}}/lode-liaison.XXXXXX")"
 base="http://127.0.0.1:$port"
@@ -57,7 +58,7 @@ cat > "$work/script.json" <<'JSON'
 JSON
 
 # ── The mock liaison, and lode ──────────────────────────────────────────────
-python3 "$here/mock_liaison.py" "$lport" "$work/github.git" "$work/gitlab.git" "$work/script.json" "$work/egress.log" \
+"$root/.lake/build/bin/lode-test-fixture" liaison "$lport" "$work/github.git" "$work/gitlab.git" "$work/script.json" "$work/egress.log" \
   >"$work/liaison.log" 2>&1 &
 liaison_pid=$!
 if [ -z "${LODE_TEST_BINARY:-}" ]; then (cd "$root" && lake build lode >/dev/null); fi

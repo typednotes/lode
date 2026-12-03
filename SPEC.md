@@ -63,8 +63,8 @@
 The [architecture](docs/architecture/lode.md) describes the boundaries with
 Liaison, Lun and Typednotes. Pure guards live in
 [`LodeTest/Lode/SettingsTest.lean`](LodeTest/Lode/SettingsTest.lean). The real
-process tests are [`test/settings.py`](test/settings.py),
-[`test/McpSmoke.lean`](test/McpSmoke.lean), [`test/mcp_http.py`](test/mcp_http.py),
-and [`test/cell_artifact.py`](test/cell_artifact.py). The
+process tests are [`test/settings.sh`](test/settings.sh),
+[`test/McpSmoke.lean`](test/McpSmoke.lean), [`test/cell_artifact.sh`](test/cell_artifact.sh),
+and [`test/output.sh`](test/output.sh), all run by [`test/run.sh`](test/run.sh). The
 [addition example](Examples/cell-addition/README.md) builds a cell's native
 library, verifies its manifest and runs its consumer from a published local Git commit.

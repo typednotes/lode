@@ -38,5 +38,5 @@ Exercise all four Lode outputs, including signing and verifying a disposable
 addition worker.
 
 ```sh
-python3 test/output.py
+bash test/output.sh
 ```

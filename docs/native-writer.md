@@ -231,11 +231,12 @@ LEAN_NUM_THREADS=2 lake build lode:exe +LodeTest
 Then from the Lode checkout:
 
 ```sh
-python3 test/native.py .lake/build/bin/lode
+lake build lode-test-fixture
+bash test/native.sh .lake/build/bin/lode
 LODE_TEST_BINARY="$PWD/.lake/build/bin/lode" bash test/liaison.sh
 ```
 
-`test/native.py` passes twelve native protocol/gateway cases plus compaction,
+`test/native.sh` exercises twelve native protocol/gateway cases plus compaction,
 in-flight narrowing/refresh and restart with a
 real writer and fake broker: URL-free requests, tool replay, denied execution,
 usage, retries, continuation, compaction, in-flight narrowing/credential
