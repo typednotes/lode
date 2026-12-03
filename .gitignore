@@ -5,3 +5,6 @@ __pycache__/
 reviews/
 output/
 .cache/
+
+# env file containing sensitive information
+.env
