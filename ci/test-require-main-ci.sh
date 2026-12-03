@@ -103,7 +103,9 @@ for helper in "$@"; do
   export API_NEXT_FAIL=1
   expect fail 'API access fails while waiting'
   unset API_NEXT_FAIL
-  export CI_WAIT_SECONDS=1 CI_TEST_REAL_SLEEP=1
+  # Leave a full polling interval after the initial query even if the shell's
+  # integral SECONDS clock ticks while the fixture starts.
+  export CI_WAIT_SECONDS=2 CI_TEST_REAL_SLEEP=1
   expect fail 'bounded timeout while valid exact-commit CI remains pending'
   [[ $(wc -l < "$MOCK_CALLS") -ge 2 ]]
   unset CI_TEST_REAL_SLEEP

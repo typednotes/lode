@@ -22,6 +22,7 @@ linen="$(cd "${2:-$root/../linen}" && pwd)"
 free_port() { "$root/.lake/build/bin/lode-test-fixture" port; }
 port="$(free_port)"; lun_port="$(free_port)"
 work="$(mktemp -d "${TMPDIR:-/tmp}/lode-lun.XXXXXX")"
+work="$(cd "$work" && pwd -P)"
 base="http://127.0.0.1:$port"
 
 fail() { echo "FAIL: $*" >&2; echo "(work dir: $work)" >&2; exit 1; }
