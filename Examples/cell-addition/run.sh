@@ -66,7 +66,7 @@ ln -s "$linen" "$work/cache/linen/$linen_rev"
 
 (
   for name in "${!LODE_@}"; do unset "$name"; done
-  printf 'Read task.md and implement it using init_cell.\n' |
+  printf 'Build and publish the cell specified in task.md.\n' |
     LODE_WORKDIR="$work/state" LODE_MODEL_API=responses LODE_MODEL_NAME="$model" \
     LODE_MODEL_BASE_URL=https://api.openai.com/v1 LODE_MODEL_API_KEY="$model_key" \
     LODE_TOOLCHAIN="$(cat "$root/lean-toolchain")" LODE_LINEN_REV="$linen_rev" \
@@ -75,7 +75,7 @@ ln -s "$linen" "$work/cache/linen/$linen_rev"
 )
 
 checkout=("$work"/state/sessions/*/checkout)
-if ! git -C "$repo" cat-file -e main:Cell/Implementation.lean ||
+if [[ "$(git -C "$repo" rev-parse main)" == "$(git -C "$seed" rev-parse main)" ]] ||
    [[ ! -x "${checkout[0]}/.lake/build/bin/cell-worker" ]]; then
   printf 'The run did not publish and build the requested cell. See %s/state.\n' "$work" >&2
   exit 1
