@@ -127,7 +127,7 @@ New to Lode? Start with the **[illustrated user guide](docs/user-guide.md)**:
 a no-key local demo, CLI and curl cookbooks, planning and steering, tool
 policies, compiler/LSP feedback, and typed functions and graphs for Lun.
 
-The [addition-cell walkthrough](Examples/cell-addition/README.md) uses OpenAI
+The [addition-cell walkthrough](Examples/cell-addition/README.md) uses GPT-6.2 Sol
 to write a typed cell contract and implementation. Lode's `init_cell` tool
 uses Linen's scaffold to prepare the project and worker wrapper. Lode builds
 and publishes the result to local Git. The example uses `OPENAI_API_KEY` from

@@ -158,9 +158,10 @@ produces `nothing to publish`: seed a fresh demo for a repeatable first run.
 ### The runnable walkthrough
 
 The [addition-cell example](../Examples/cell-addition/README.md) uses
-`OPENAI_API_KEY` from the checkout's `.env`. Lode starts a standard Linen
-worker project with `init_cell`, then asks the model to write the contract,
-codecs and implementation before building and publishing to local Git.
+GPT-6.2 Sol with `OPENAI_API_KEY` from the checkout's `.env`. Lode starts a
+standard Linen worker project with `init_cell`, then asks the model to write
+the contract, codecs and implementation before building and publishing to
+local Git.
 
 For your own effect-free cell, start a build session on an existing branch.
 If you specify a tool allowlist, include `init_cell`, `write_cell`, `check` and
@@ -188,7 +189,7 @@ export LODE_MODEL_API_KEY="${ANTHROPIC_API_KEY:?set ANTHROPIC_API_KEY}"
 
 ```sh
 export LODE_MODEL_API=responses
-export LODE_MODEL_NAME=gpt-5-mini
+export LODE_MODEL_NAME=gpt-6.2-sol
 export LODE_MODEL_BASE_URL=https://api.openai.com/v1
 export LODE_MODEL_API_KEY="${OPENAI_API_KEY:?set OPENAI_API_KEY}"
 ```

@@ -6,12 +6,14 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 example="$root/Examples/cell-addition"
 lode="$root/.lake/build/bin/lode"
 linen="$root/.lake/packages/linen"
+model=gpt-6.2-sol
 usage() {
   cat <<HELP
 Usage: bash Examples/cell-addition/run.sh [--output NEW_DIR]
 
 Ask OpenAI to generate, build and publish a Lean addition cell through Lode.
-Uses OPENAI_API_KEY from $root/.env and the gpt-5-mini model.
+Uses OPENAI_API_KEY and optional LODE_MODEL_NAME from $root/.env.
+The default model is $model.
 
   --output NEW_DIR  Save the run here (default: output/cell-addition.XXXXXX)
   -h, --help        Show this help
@@ -28,7 +30,14 @@ esac
 [[ -x "$lode" && -d "$linen" ]] || { printf 'Run lake build lode first.\n' >&2; exit 1; }
 [[ -f "$root/.env" ]] || { printf 'Set OPENAI_API_KEY in %s/.env.\n' "$root" >&2; exit 1; }
 unset OPENAI_API_KEY
-model_key="$(source "$root/.env" >/dev/null; printf '%s' "${OPENAI_API_KEY:?Set OPENAI_API_KEY in .env}")"
+model_settings="$(
+  unset LODE_MODEL_NAME
+  source "$root/.env" >/dev/null
+  printf '%s\n%s' "${LODE_MODEL_NAME:-$model}" "${OPENAI_API_KEY:?Set OPENAI_API_KEY in .env}"
+)"
+model="${model_settings%%$'\n'*}"
+model_key="${model_settings#*$'\n'}"
+unset model_settings
 
 if [[ $# == 2 ]]; then
   mkdir -p -- "$(dirname -- "$2")"
@@ -58,7 +67,7 @@ ln -s "$linen" "$work/cache/linen/$linen_rev"
 (
   for name in "${!LODE_@}"; do unset "$name"; done
   printf 'Read task.md and implement it using init_cell.\n' |
-    LODE_WORKDIR="$work/state" LODE_MODEL_API=responses LODE_MODEL_NAME=gpt-5-mini \
+    LODE_WORKDIR="$work/state" LODE_MODEL_API=responses LODE_MODEL_NAME="$model" \
     LODE_MODEL_BASE_URL=https://api.openai.com/v1 LODE_MODEL_API_KEY="$model_key" \
     LODE_TOOLCHAIN="$(cat "$root/lean-toolchain")" LODE_LINEN_REV="$linen_rev" \
     LODE_PACKAGE_CACHE="$work/cache" LODE_MAX_STEPS=20 LODE_CHECK_TIMEOUT=120 \

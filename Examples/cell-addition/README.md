@@ -1,6 +1,6 @@
 # Generate and use an addition cell
 
-Lode reads [the task brief](task.md) and asks OpenAI's `gpt-5-mini` to build an
+Lode reads [the task brief](task.md) and asks OpenAI's `gpt-6.2-sol` to build an
 addition cell. Lode's `init_cell` tool uses Linen to create the Lean project
 and worker wrapper. The model supplies the typed contract, codecs,
 implementation and proof through `write_cell`, then uses Lode to build and
@@ -8,7 +8,8 @@ publish the worker's source to local Git.
 
 Install `jq` and the [build prerequisites](../../README.md#build). Put
 `OPENAI_API_KEY=...` in the Lode checkout's `.env`, using Bash assignment
-syntax. The run makes OpenAI API requests with that key.
+syntax. `LODE_MODEL_NAME` in `.env` can override the default model. The run
+makes OpenAI API requests with that key.
 
 ```sh
 lake build lode
