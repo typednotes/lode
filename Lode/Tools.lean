@@ -28,12 +28,14 @@ import Lode.Lsp
 import Lode.Question
 import Linen.System.LakeLog
 import Lode.Extension
+import Linen.System.Cell.Project
 import Linen.Control.Monad.Effect.FileSystem
 
 namespace Lode.Tools
 
 open Lean (Json ToJson FromJson toJson fromJson?)
 open System (FilePath)
+open System.Cell
 
 -- ── Truncation ──────────────────────────────────────────────────────────────
 
@@ -208,6 +210,8 @@ inductive Args where
   | edit (path old new : String) (all : Bool)
   | bash (command : String) (timeoutSec : Nat)
   | todo (items : Array Todo)
+  | initCell
+  | writeCell (sources : Project.Sources)
   | check (targets : Array String)
   | lsp (request : Lode.Lsp.Arguments)
   | publish (message : String)
@@ -221,6 +225,8 @@ def Args.operation : Args → Operation
   | .read .. => .read | .ls .. => .ls | .grep .. => .grep
   | .write .. => .write | .edit .. => .edit | .bash .. => .bash
   | .todo .. => .todo | .check .. => .check | .lsp .. => .lsp | .publish .. => .publish
+  | .initCell => .initCell
+  | .writeCell .. => .writeCell
   | .lunBuild => .lunBuild | .lunCall .. => .lunCall
   | .askUser .. => .askUser
   | .extension .. => .extension
@@ -288,6 +294,14 @@ def Args.parse (name : String) (arguments : String) : Except String Args := do
     for t in a.todos do
       check (Todo.statuses.contains t.status) s!"todo: '{t.status}' is not one of {Todo.statuses}"
     return .todo a.todos
+  | "init_cell" =>
+    check (j == Json.mkObj []) "init_cell takes no arguments"
+    return .initCell
+  | "write_cell" =>
+    let sources : Project.Sources ← fromJson? j
+    check (!sources.contract.trimAscii.isEmpty && !sources.implementation.trimAscii.isEmpty)
+      "write_cell requires both Lean modules"
+    return .writeCell sources
   | "check" =>
     let a : CheckArgs ← fromJson? j
     let targets := a.targets.getD #[]
@@ -374,6 +388,13 @@ def specs : Array Model.ToolSpec := #[
        ("status", Json.mkObj [("type", "string"),
          ("enum", toJson #["pending", "in_progress", "completed", "cancelled"])])]
       ["content", "status"])])] ["todos"] },
+  { name := "init_cell"
+    description := "Initialize a new standalone effect-free Linen cell in the project directory. Writes a pinned Lake project and the standard JSON-RPC stdio wrapper without replacing existing project files. Call with {}. The result gives the interfaces to implement before running check."
+    schema := object [] [] },
+  { name := "write_cell"
+    description := "Write the two Lean modules of a standard Linen cell. Supply both complete sources each time, including their imports. This creates or replaces only Cell/Contract.lean and Cell/Implementation.lean."
+    schema := object [("contract", prop "string" "Full Lean source of Cell/Contract.lean"),
+      ("implementation", prop "string" "Full Lean source of Cell/Implementation.lean")] ["contract", "implementation"] },
   { name := "check"
     description := "Build the project with `lake build` and return its errors and warnings (file:line:col). Run it after changing Lean files, and until it is clean before publishing."
     schema := object [("targets", Json.mkObj [("type", "array"), ("items", prop "string" "A lake target"),
@@ -426,6 +447,7 @@ structure Env where
   project : List String
   abort : IO.Ref Bool
   checkTimeoutMs : Nat
+  cellProject : Except String Project.Config := .error "cell scaffolding is not configured"
   todos : IO.Ref (Array Todo)
   /-- Make the package cache available to the project before a build. -/
   seed : IO Unit
@@ -487,6 +509,53 @@ def Env.confine (env : Env) (op : Op) (file : FilePath) (shown : String) : IO (O
   if op == .write && !Validate.writable (real.drop (pathComponents env.root).length) then
     return some s!"'{shown}' may not be written (it leads into .git or .lake)"
   return none
+
+/-- Check for an ordinary file, refusing directories, links and special files. -/
+private def cellFileExists (file : FilePath) : IO Bool := do
+  match ← file.symlinkMetadata.toBaseIO with
+  | .error (.noFileOrDirectory ..) => return false
+  | .error error => throw error
+  | .ok info =>
+    unless info.type == .file do throw (IO.userError s!"{file}: expected a regular file")
+    return true
+
+/-- Resolve a scaffold destination using the same write boundary as file edits. -/
+private def cellPath (env : Env) (path : String) : IO FilePath := do
+  let (comps, file) ← IO.ofExcept ((env.resolve path).mapError IO.userError)
+  unless Validate.writable comps do throw (IO.userError s!"cell project: cannot write {path}")
+  if let some error ← env.confine .write file path then throw (IO.userError error)
+  return file
+
+/-- Read a project file for Linen's scaffold preflight. -/
+private def readCellFile (env : Env) (path : String) : IO (Option String) := do
+  let file ← cellPath env path
+  if ← cellFileExists file then return some (← IO.FS.readFile file)
+  return none
+
+/-- Check every destination before applying Linen's edits within the workspace. -/
+private def writeCellFiles (env : Env) (files : Array Project.File) : IO Unit := do
+  let writes ← files.mapM fun edit => do
+    let file ← cellPath env edit.path
+    discard (cellFileExists file)
+    return (file, edit.content)
+  for (file, contents) in writes do
+    if let some dir := file.parent then IO.FS.createDirAll dir
+    IO.FS.writeFile file contents
+
+/-- Apply Linen's standard scaffold to the authorized project directory. -/
+private def initCell (env : Env) : IO (String × Bool) := do
+  let report := fun error => IO.userError s!"init_cell: {error}"
+  let config ← IO.ofExcept (env.cellProject.mapError report)
+  let edits ← IO.ofExcept ((← (Project.scaffold config (readCellFile env)).run).mapError report)
+  writeCellFiles env edits
+  return ("Cell project initialized. Use write_cell to supply the two task-specific modules. " ++
+    Project.authoringGuide ++ s!" Run check with target {Project.target}, then publish the sources.", false)
+
+/-- Write the two cell modules without granting general write access. -/
+private def writeCell (env : Env) (sources : Project.Sources) : IO (String × Bool) := do
+  let files := sources.files
+  writeCellFiles env files
+  return (s!"Wrote {", ".intercalate (files.toList.map (·.path))}.", false)
 
 private def git (env : Env) (args : Array String) : IO System.Process.Result :=
   System.Process.run "git" args 60000 (cwd := env.root) (env := Process.hermeticGit) (abort := env.abort)
@@ -600,6 +669,8 @@ private def runUnchecked (env : Env) : Args → IO (String × Bool)
   | .askUser question => do
     env.askUser question
     return ("Question sent. Work is paused until the user answers.", false)
+  | .initCell => initCell env
+  | .writeCell sources => writeCell env sources
   | .check targets => check env targets
   | .extension name arguments =>
     env.extensions.dispatch { project := env.projectDir, abort := env.abort, timeoutMs := env.checkTimeoutMs } name arguments

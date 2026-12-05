@@ -7,6 +7,22 @@ Releases before 0.5.1 are described in their git tags and in `docs/release-*.md`
 
 ## [Unreleased]
 
+### Added
+
+- Add `init_cell` and `write_cell` to apply Linen's standard standalone
+  cell scaffold and source layout within an authorized project.
+
+### Changed
+
+- Pin the scaffold, runner dependency and image cache to [Linen 5.1.0](https://github.com/typednotes/linen/releases/tag/v5.1.0).
+
+- Run the addition example with GPT-6.2 Sol using `OPENAI_API_KEY` from `.env`.
+  Lode initializes, builds, and publishes the generated project.
+
+### Fixed
+
+- Accept successful OpenAI Responses replies that carry `"error": null`.
+
 ## [0.7.0] — 2026-12-03
 
 ### Added

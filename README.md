@@ -14,7 +14,7 @@
   <a href="https://github.com/typednotes/lode/pkgs/container/lode"><img src="https://img.shields.io/badge/ghcr.io-typednotes%2Flode-blue?logo=docker" alt="Docker image"></a>
   <a href="https://github.com/typednotes/lode/tags"><img src="https://img.shields.io/github/v/tag/typednotes/lode?label=version&sort=semver" alt="Version"></a>
   <a href="https://lean-lang.org/"><img src="https://img.shields.io/badge/Lean-v4.36.0-blue" alt="Lean v4.36.0"></a>
-   <a href="https://github.com/typednotes/linen/commit/bcfec9a81d6e738ecb273f89e2102b4712d8e160"><img src="https://img.shields.io/badge/built%20on-linen%20v5.0.0-c9b896" alt="Built on Linen 5.0.0"></a>
+   <a href="https://github.com/typednotes/linen/commit/83f8df26d9f6c85fde89f58e28b3ce9f86ae7768"><img src="https://img.shields.io/badge/built%20on-linen%20v5.1.0-c9b896" alt="Built on Linen 5.1.0"></a>
    <a href="https://github.com/typednotes/liaison"><img src="https://img.shields.io/badge/speaks-liaison%20v0.6.0-0e6b6f" alt="Speaks liaison v0.6.0"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue.svg" alt="License: Apache 2.0"></a>
 </p>
@@ -31,7 +31,7 @@ functions and graphs answer as intended.
 
 **Lode 0.7.0** adds browser OAuth, MCP over Streamable HTTP, and signed
 Linen cell exports. It replaces the Python demos and test harness with
-[one scripted addition-cell walkthrough](Examples/cell-addition/README.md)
+[one addition-cell walkthrough](Examples/cell-addition/README.md)
 and a Lean/Bash test suite. See the [changelog](CHANGELOG.md#070--2026-12-03).
 
 **Lode 0.6.0** adds operator settings, managed and session-local model keys,
@@ -127,9 +127,11 @@ New to Lode? Start with the **[illustrated user guide](docs/user-guide.md)**:
 a no-key local demo, CLI and curl cookbooks, planning and steering, tool
 policies, compiler/LSP feedback, and typed functions and graphs for Lun.
 
-The [addition-cell walkthrough](Examples/cell-addition/README.md) shows how
-Lode writes, checks, and publishes a Lean cell, then builds and calls it from
-a fresh clone. It uses a scripted model and needs no provider key.
+The [addition-cell walkthrough](Examples/cell-addition/README.md) uses GPT-6.2 Sol
+to write a typed cell contract and implementation. Lode's `init_cell` tool
+uses Linen's scaffold to prepare the project and worker wrapper. Lode builds
+and publishes the result to local Git. The example uses `OPENAI_API_KEY` from
+`.env`.
 
 ### Build
 
@@ -141,7 +143,7 @@ lake build
 
 ```sh
 lake test                         # Lean guards
-bash test/run.sh                  # local Bash/Lean integrations and the example
+bash test/run.sh                  # offline Bash/Lean integrations
 bash ci/test-require-main-ci.sh     # offline release gate
 bash test/run.sh --pi              # opt-in comparison with an installed Pi
 bash test/lun.sh ../lun ../linen   # real Lun with coordinated source checkouts
@@ -412,7 +414,7 @@ the session request. See the [settings example](docs/architecture/lode.md#operat
 | `maxSteps` | `LODE_MAX_STEPS` | 200 model calls per run |
 | `modelTimeout`, `gitTimeout`, `checkTimeout` | `LODE_MODEL_TIMEOUT`, `LODE_GIT_TIMEOUT`, `LODE_CHECK_TIMEOUT` | 600 / 600 / 1800 seconds |
 | `packageCache` | `LODE_PACKAGE_CACHE` | — |
-| `linenRev`, `toolchain` | `LODE_LINEN_REV`, `LODE_TOOLCHAIN` | `bcfec9a81d6e738ecb273f89e2102b4712d8e160` / `leanprover/lean4:v4.36.0` for new projects |
+| `linenRev`, `toolchain` | `LODE_LINEN_REV`, `LODE_TOOLCHAIN` | `83f8df26d9f6c85fde89f58e28b3ce9f86ae7768` / `leanprover/lean4:v4.36.0` for new projects |
 | `allowLocal` | `LODE_ALLOW_LOCAL` (`1` or `0`) | HTTP off, native stdio on |
 
 Supply `LODE_TOKEN`, `LODE_LUN_TOKEN`, `LODE_MODEL_API_KEY`,
@@ -442,7 +444,7 @@ the image job checks out the verified SHA and uses `packages: write` to build
 and publish, without repeating the full CI suite on tags.
 
 The image carries the Lean toolchain and Linen
-(`LINEN_REF` uses the pinned Linen 5.0.0 release commit) pre-built in the package
+(`LINEN_REF` uses the pinned Linen 5.1.0 release commit) pre-built in the package
 cache, so a workspace locked to that revision does not rebuild linen.
 
 The Lode `0.4.2` release set used Lun `0.3.0`, Liaison `0.6.0` and

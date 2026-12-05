@@ -27,9 +27,8 @@ case "${1:-}" in
   *) usage >&2; exit 2 ;;
 esac
 lake build --wfail lode lode-test-fixture
-for suite in e2e cli settings automatic lsp output cell_artifact liaison native; do
+for suite in e2e cli settings automatic lsp output cell_artifact cell_project liaison native; do
   printf '\n== %s ==\n' "$suite"
   bash "test/$suite.sh"
 done
 "$test_fixture" mcp
-bash Examples/cell-addition/run.sh

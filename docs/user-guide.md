@@ -157,9 +157,17 @@ produces `nothing to publish`: seed a fresh demo for a repeatable first run.
 
 ### The runnable walkthrough
 
-The [addition-cell example](../Examples/cell-addition/README.md) automates
-local Git setup, a scripted Lode run, a fresh build of the published sources,
-and verification of the resulting Lean library.
+The [addition-cell example](../Examples/cell-addition/README.md) uses
+GPT-6.2 Sol with `OPENAI_API_KEY` from the checkout's `.env`. Lode starts a
+standard Linen worker project with `init_cell`, then asks the model to write
+the contract, codecs and implementation before building and publishing to
+local Git.
+
+For your own effect-free cell, start a build session on an existing branch.
+If you specify a tool allowlist, include `init_cell`, `write_cell`, `check` and
+`publish`. Ask Lode to initialize the cell, implement your contract, and
+build the `cell-worker` target. You can call the built worker with a line of
+JSON-RPC on stdin or package it with [compiler evidence](cell-output.md).
 
 ## 3. Choose a real model
 
@@ -181,7 +189,7 @@ export LODE_MODEL_API_KEY="${ANTHROPIC_API_KEY:?set ANTHROPIC_API_KEY}"
 
 ```sh
 export LODE_MODEL_API=responses
-export LODE_MODEL_NAME=gpt-5-mini
+export LODE_MODEL_NAME=gpt-6.2-sol
 export LODE_MODEL_BASE_URL=https://api.openai.com/v1
 export LODE_MODEL_API_KEY="${OPENAI_API_KEY:?set OPENAI_API_KEY}"
 ```
@@ -778,13 +786,13 @@ defaultTargets = ["Demo"]
 [[require]]
 name = "linen"
 git = "https://github.com/typednotes/linen"
-rev = "bcfec9a81d6e738ecb273f89e2102b4712d8e160"
+rev = "83f8df26d9f6c85fde89f58e28b3ce9f86ae7768"
 
 [[lean_lib]]
 name = "Demo"
 ```
 
-Use `leanprover/lean4:v4.36.0` in `lean-toolchain` with Linen 5.0.0.
+Use `leanprover/lean4:v4.36.0` in `lean-toolchain` with Linen 5.1.0.
 Run `lake update` after changing requirements and commit the resulting
 manifest. Lode can do this when the appropriate tools are allowed. The first
 Linen build may take longer than the tiny no-dependency smoke test.

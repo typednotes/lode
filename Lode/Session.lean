@@ -73,7 +73,7 @@ structure Config where
   /-- Pre-built packages: `{cache}/linen/{rev}`. -/
   packageCache : Option FilePath := none
   /-- What new projects should require. -/
-  linenRev : String := "bcfec9a81d6e738ecb273f89e2102b4712d8e160"
+  linenRev : String := "83f8df26d9f6c85fde89f58e28b3ce9f86ae7768"
   /-- The Lean toolchain for new projects. -/
   toolchain : String := "leanprover/lean4:v4.36.0"
   /-- The tools included in this executable. The session policy still gates them. -/
@@ -407,6 +407,7 @@ def Session.toolEnv (s : Session) : IO Tools.Env := do
   let projectDir := project.foldl (fun (acc : FilePath) (c : String) => acc / c) root
   return {
     root, project, abort := s.abort, checkTimeoutMs := s.cfg.checkTimeoutMs, todos := s.todos, extensions := s.cfg.extensions
+    cellProject := System.Cell.Project.Config.check s.cfg.toolchain s.cfg.linenRev
     seed := Workspace.seedCache s.cfg.packageCache projectDir s.cfg.gitTimeoutMs
     askUser := fun question => do
       let id ← newId

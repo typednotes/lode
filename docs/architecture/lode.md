@@ -25,7 +25,7 @@ session request.
 
 ```toml
 toolchain = "leanprover/lean4:v4.36.0"
-linenRev = "bcfec9a81d6e738ecb273f89e2102b4712d8e160"
+linenRev = "83f8df26d9f6c85fde89f58e28b3ce9f86ae7768"
 port = 8080
 
 [model]
@@ -173,12 +173,17 @@ The signed identity is a producer declaration. Lun still needs to attest
 the checked source and compiled payload, verify the signature and ABI at
 admission, and enforce fresh authority for each run. The shared transport
 archive and content-addressed storage contract are open work.
-The addition example builds a native static library from a published Git
-commit, verifies its manifest and runs a separate consumer. [`Lode/Cell.lean`](../../Lode/Cell.lean),
-[addition example](../../Examples/cell-addition/README.md),
+[`Lode/Cell.lean`](../../Lode/Cell.lean),
 [GnuPG signature verification](https://www.gnupg.org/documentation/manuals/gnupg/gpgv.html).
 
 ### Shared cell package and invocation
+
+Linen's `System.Cell.Project` owns the standalone cell layout, locked Lake
+project and stdio worker template. Lode's `init_cell` and `write_cell` tools
+apply Linen's edits within the authorized workspace. `check` builds the
+worker, and `publish` commits the authored sources.
+[`Lode/Tools.lean`](../../Lode/Tools.lean),
+[addition example](../../Examples/cell-addition/README.md).
 
 Linen's `System.Cell` defines the v2 manifest, verified package and typed call
 interface. `lode output` defaults to that package. The operator can build a
@@ -199,8 +204,9 @@ worker now, and direct integration with Lun's compiler is tracked in TODO.
 Use `lake build --wfail` and `lake test` for contracts in Lean. The local
 integration suite (`bash test/run.sh`) runs real Git/Lake and language-server
 processes, with Lean fixtures for direct model, Liaison, Secrets, OAuth and
-MCP traffic. Bash checks CLI behavior, signed artifacts, and the published
-addition cell. `bash test/run.sh --pi` compares tool execution, result replay
+MCP traffic. Bash checks CLI behavior, the generated cell scaffold, and
+signed artifacts. The addition example is a separate live OpenAI run.
+`bash test/run.sh --pi` compares tool execution, result replay
 and session resume with an installed Pi against a shared scripted local
 provider. Live provider SSO conformance remains open.
 [Test commands](../../README.md#test).

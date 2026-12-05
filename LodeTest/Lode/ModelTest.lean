@@ -106,8 +106,10 @@ def rreq := responsesRequest (cfg .responses) "SYS" tools convo
 #guard rreq.getObjValAs? Nat "max_output_tokens" == .ok 1000
 #guard rreq.getObjValAs? Bool "store" == .ok false
 #guard ((rreq.getObjValAs? (Array Json) "input").toOption.bind (·[3]?)).map (·.getObjValAs? String "type") == some (.ok "function_call_output")
-#guard (responsesReply (pj "{\"status\":\"completed\",\"output\":[{\"type\":\"function_call\",\"call_id\":\"c\",\"name\":\"read\",\"arguments\":\"{}\"}],\"usage\":{\"input_tokens\":10,\"output_tokens\":2,\"input_tokens_details\":{\"cached_tokens\":4}}}")) ==
+#guard (responsesReply (pj "{\"status\":\"completed\",\"error\":null,\"output\":[{\"type\":\"function_call\",\"call_id\":\"c\",\"name\":\"read\",\"arguments\":\"{}\"}],\"usage\":{\"input_tokens\":10,\"output_tokens\":2,\"input_tokens_details\":{\"cached_tokens\":4}}}")) ==
   .ok ({ text := "", calls := #[{id:="c",name:="read",arguments:="{}"}], stop := "completed", usage := {input:=6,output:=2,cacheRead:=4} } : Reply)
+#guard (responsesReply (pj "{\"status\":\"failed\",\"error\":{\"message\":\"denied\"},\"output\":[]}")) ==
+  .error "the model API answered with an error: denied"
 
 def greq := geminiRequest (cfg .gemini) "SYS" tools convo
 #guard ((greq.getObjVal? "generationConfig" >>= (·.getObjValAs? Nat "maxOutputTokens"))) == .ok 1000

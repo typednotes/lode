@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# S11: Exercise the scaffold, build, publication, and worker protocol offline.
+set -euo pipefail
+source "$(dirname "$0")/common.sh"
+work="$(mktemp -d "${TMPDIR:-/tmp}/lode-cell-project.XXXXXX")"
+work="$(cd "$work" && pwd -P)"
+trap 'rm -rf -- "$work"' EXIT
+
+linen="$test_root/.lake/packages/linen"
+revision="$(git -C "$linen" rev-parse HEAD)"
+mkdir -p "$work/cache/linen" "$work/seed/project"
+ln -s "$linen" "$work/cache/linen/$revision"
+printf 'notes/\n' >"$work/seed/project/.gitignore"
+seed_remote "$work/seed" "$work/remote.git"
+url="file://$work/remote.git"
+cat >"$work/contract" <<'LEAN'
+import Linen.System.Cell
+
+namespace Cell
+open Lean System.Cell
+
+/-- The worker takes two naturals and returns a natural without effects. -/
+abbrev signature : Signature := ⟨Nat × Nat, fun _ => Nat, []⟩
+
+/-- Ordered JSON arguments are adapted to the typed pair. -/
+def codecs : IO (Codecs signature) := do
+  let digest ← Digest.ofBytes "cell scaffold test".toUTF8
+  return {
+    contract := ⟨digest⟩, id := ⟨digest⟩
+    encodeInput := fun (left, right) => [toJson left, toJson right]
+    decodeInput := fun
+      | [left, right] => return (← fromJson? left, ← fromJson? right)
+      | _ => .error "expected two naturals"
+    encodeOutput := fun _ => toJson
+    decodeOutput := fun _ => fromJson? }
+
+end Cell
+LEAN
+cat >"$work/implementation" <<'LEAN'
+import Cell.Contract
+
+namespace Cell
+open Control.Monad.Effect
+
+/-- Add both natural numbers. -/
+def run : signature.Run := fun (left, right) => pure (left + right)
+
+/-- Running the cell agrees with natural-number addition. -/
+theorem run_spec (left right : Nat) : (run (left, right)).run = left + right := rfl
+
+end Cell
+LEAN
+jq -n --arg url "$url" --rawfile contract "$work/contract" --rawfile body "$work/implementation" '
+  def call($name; $arguments): {$name, $arguments};
+  {source: {$url, branch:"main",path:"project"}, tools:["init_cell","write_cell","check","publish"],
+   model:{api:"scripted", script:[{calls:[call("init_cell"; {}),call("init_cell"; {}),
+     call("write_cell"; {$contract,implementation:$body}),
+     call("check"; {targets:["cell-worker"]}),
+     call("publish"; {message:"Publish cell"})]}, {text:"Done."}]}}' >"$work/run.json"
+run() {
+  printf 'Initialize a cell project.\n' | without_lode_env env LODE_WORKDIR="$work/state" \
+    LODE_PACKAGE_CACHE="$work/cache" LODE_LINEN_REV="$revision" LODE_CHECK_TIMEOUT=90 \
+    "$built_lode" run --config "$1"
+}
+run "$work/run.json"
+sessions=("$work"/state/sessions/*)
+jq -es '[.[] | select(.type == "tool_results") | .results[]] |
+  length == 5 and all(.[]; .isError == false)' "${sessions[0]}/log.jsonl" >/dev/null
+[[ "$(git -C "$work/remote.git" show main:project/.gitignore)" == $'notes/\n.lake/' ]]
+git -C "$work/remote.git" show main:project/lake-manifest.json |
+  jq -e --arg revision "$revision" '.packages | length == 1 and .[0].rev == $revision' >/dev/null
+worker="${sessions[0]}/checkout/project/.lake/build/bin/cell-worker"
+printf '%s\n' '{"jsonrpc":"2.0","method":"call","id":1,"params":[9,4]}' \
+  '{"jsonrpc":"2.0","method":"call","id":2,"params":[9]}' |
+  "$worker" | jq -es 'length == 2 and .[0].result == 13 and .[1].error.code == -32602' >/dev/null
+
+# A conflict in the last generated source file must leave the project untouched.
+jq '.tools = ["init_cell","write"] |
+  .model.script = [{calls:[{name:"write",arguments:{path:"Main.lean",content:"original"}},
+  {name:"init_cell",arguments:{}}]}, {text:"Conflict detected."}]' "$work/run.json" |
+  jq --arg url "file://$work/conflict.git" '.source.url = $url' >"$work/conflict.json"
+git clone -q --bare "$work/seed" "$work/conflict.git"
+run "$work/conflict.json" 2>"$work/conflict.err"
+grep -q 'init_cell: Main.lean already exists' "$work/conflict.err"
+conflict="$(sed -n 's/^\[lode\] checkout //p' "$work/conflict.err")/project"
+[[ ! -e "$conflict/lakefile.toml" && "$(cat "$conflict/Main.lean")" == original ]]
+printf 'PASS: cell scaffold, build, publication, worker calls and conflict refusal\n'
