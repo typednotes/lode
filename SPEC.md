@@ -59,12 +59,24 @@
   Git output returns immutable coordinates. Source package output is a gzip
   archive of the tracked project tree. Files are staged before publication to
   a new directory. Failed exports leave no deliverable at that destination.
+- **S11. Cell project scaffold.** `init_cell` takes no arguments and requires
+  the build agent and session tool permission. It applies the standard
+  Linen scaffold in the selected project directory using the operator's
+  Linen revision and Lean toolchain. Existing scaffold files with
+  different content cause a refusal before files are written. Existing Git
+  ignore rules are preserved. `write_cell` accepts both complete Lean modules
+  and can write only `Cell/Contract.lean` and `Cell/Implementation.lean`.
+  The wrapper type-checks the entry
+  point against the signature with an empty effect row. `check` builds it
+  and `publish` records it in Git. Signed packages require separate compiler
+  evidence and signing authority.
 
 The [architecture](docs/architecture/lode.md) describes the boundaries with
 Liaison, Lun and Typednotes. Pure guards live in
 [`LodeTest/Lode/SettingsTest.lean`](LodeTest/Lode/SettingsTest.lean). The real
 process tests are [`test/settings.sh`](test/settings.sh),
 [`test/McpSmoke.lean`](test/McpSmoke.lean), [`test/cell_artifact.sh`](test/cell_artifact.sh),
-and [`test/output.sh`](test/output.sh), all run by [`test/run.sh`](test/run.sh). The
-[addition example](Examples/cell-addition/README.md) builds a cell's native
-library, verifies its manifest and runs its consumer from a published local Git commit.
+[`test/output.sh`](test/output.sh), and [`test/cell_project.sh`](test/cell_project.sh),
+all run by [`test/run.sh`](test/run.sh). The live
+[addition example](Examples/cell-addition/README.md) uses OpenAI to author an
+addition cell, then builds its native worker and publishes the source to local Git.

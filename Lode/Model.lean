@@ -339,15 +339,15 @@ private structure ApiErrorBody where
   message : Option String := none
   deriving FromJson
 
-/-- Refuse an error answer. -/
+/-- Refuse an error answer. Responses reports null on success. -/
 private def checkError (j : Json) : Except String Unit :=
   match j.getObjVal? "error" with
+  | .ok .null | .error _ => pure ()
   | .ok e =>
     let msg := match (fromJson? e : Except String ApiErrorBody) with
       | .ok { message := some m } => m
       | _ => e.compress
     throw s!"the model API answered with an error: {msg}"
-  | .error _ => pure ()
 
 /-- Read a Messages API answer. -/
 def anthropicReply (j : Json) : Except String Reply := do

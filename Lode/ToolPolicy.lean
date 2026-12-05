@@ -6,18 +6,22 @@ namespace Lode.Tools
 
 /-- Unknown writer operations cannot enter a validated policy. -/
 inductive Operation where
-  | read | ls | grep | write | edit | bash | todo | check | lsp | publish | lunBuild | lunCall | askUser | extension
+  | read | ls | grep | write | edit | bash | todo | initCell | writeCell
+  | check | lsp | publish | lunBuild | lunCall | askUser | extension
   deriving DecidableEq, Repr
 
 def Operation.name : Operation → String
   | .read => "read" | .ls => "ls" | .grep => "grep" | .write => "write"
   | .edit => "edit" | .bash => "bash" | .todo => "todo" | .check => "check"
+  | .initCell => "init_cell"
+  | .writeCell => "write_cell"
   | .lsp => "lsp" | .publish => "publish" | .lunBuild => "lun_build" | .lunCall => "lun_call"
   | .askUser => "ask_user"
   | .extension => "extension"
 
 def Operation.builtin : List Operation :=
-  [.read, .ls, .grep, .write, .edit, .bash, .todo, .check, .lsp, .publish, .lunBuild, .lunCall, .askUser]
+  [.read, .ls, .grep, .write, .edit, .bash, .todo, .initCell, .writeCell,
+    .check, .lsp, .publish, .lunBuild, .lunCall, .askUser]
 
 def Operation.all : List Operation := Operation.builtin ++ [.extension]
 

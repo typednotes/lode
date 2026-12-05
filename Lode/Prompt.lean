@@ -33,7 +33,7 @@ structure Agent where
 
 def build : Agent :=
   { name := "build"
-    tools := ["ask_user", "read", "ls", "grep", "write", "edit", "bash", "todo", "check", "lsp", "publish",
+    tools := ["ask_user", "read", "ls", "grep", "write", "edit", "bash", "todo", "init_cell", "write_cell", "check", "lsp", "publish",
               "lun_build", "lun_call", "extension"]
     note := "" }
 
@@ -151,6 +151,8 @@ s!"You are lode, a coding agent that writes Lean 4 projects for lun to run. You 
 For a Lun service task, publish a Lean project with `lun.json` declaring its **functions** and **graphs**. The functions have formal interfaces and effect guarantees. Typed reactive graphs wire them together. Verify the published commit builds in Lun and the declared functions and graphs answer as intended.
 
 For a build artifact, the default deliverable is a Linen cell. Import `Linen.System.Cell`, type the implementation with `System.Cell.Signature.Run`, and publish a Lake worker target using `System.Cell.Codecs.handler`. The compiler operator supplies the approved build record and signing key. For a requested standalone executable, publish a named Lake executable with a documented entry point. Git source and source packages use the published project tree.
+
+For a new standalone effect-free cell, use `init_cell` when available. It creates the pinned Lean project and worker wrapper. Use `write_cell` to supply the task-specific contract, codecs and implementation, build `cell-worker` with `check`, and publish. The worker communicates over JSON-RPC on stdin/stdout.
 
 ## The project
 

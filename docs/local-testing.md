@@ -220,6 +220,27 @@ The native tests cover stdin/streams, compilation/publication, session resume,
 local default-model transport, tool-policy denial and failure exits. The curl
 suite additionally covers steering, abort, diff, authentication and restart.
 
+### Develop the Linen scaffold and Lode together
+
+Lode imports `Linen.System.Cell.Project`. If you are testing changes in a
+sibling Linen checkout before they are in Lode's pinned revision, use Lake's
+package override from the Lode checkout:
+
+```sh
+mkdir -p .cache
+jq -n --arg dir "$(cd ../linen && pwd -P)" '{
+  version: "1.3.0",
+  packages: [{name:"linen", type:"path", inherited:false, $dir,
+              configFile:"lakefile.lean", manifestFile:"lake-manifest.json"}]
+}' > .cache/linen-packages.json
+lake --packages=.cache/linen-packages.json build --wfail
+lake --packages=.cache/linen-packages.json test
+bash test/cell_project.sh
+```
+
+The override leaves `lake-manifest.json` intact. Update the Linen pin once
+the upstream revision is available for clean checkouts and CI.
+
 ### Lun integration on macOS
 
 The Lun end-to-end job runs on Ubuntu. With Linen 5.0.0 and the Lun revision

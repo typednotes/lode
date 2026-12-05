@@ -88,7 +88,14 @@ namespace LodeTests.Tools
 -- ── Todos, and which agent has which tools ──────────────────────────────────
 
 #guard renderTodos #[{ content := "a", status := "completed" }, { content := "b", status := "in_progress" }] == "[x] a\n[~] b"
-#guard (specsFor Lode.Prompt.plan.tools).all fun s => !["write", "edit", "bash", "publish", "lun_build"].contains s.name
+#guard (specsFor Lode.Prompt.plan.tools).all fun s =>
+  !["write", "edit", "bash", "init_cell", "write_cell", "publish", "lun_build"].contains s.name
+-- S11: A scaffold cannot take model-selected paths, pins or build arguments.
+#guard ((Args.parse "init_cell" "{}").toOption.map Args.operation) == some .initCell
+#guard (Args.parse "init_cell" "{\"path\":\"../other\"}").isOk == false
+#guard ((Args.parse "write_cell" "{\"contract\":\"import Linen.System.Cell\",\"implementation\":\"import Cell.Contract\"}").toOption.map
+  Args.operation) == some .writeCell
+#guard (Args.parse "write_cell" "{\"contract\":\"\",\"implementation\":\"import Cell.Contract\"}").isOk == false
 #guard (specsFor Lode.Prompt.build.tools).size == specs.size
 -- Every tool the agents name exists, and every spec is an object schema.
 #guard (Lode.Prompt.build.tools ++ Lode.Prompt.plan.tools).all fun n => (Operation.parse n).isOk
