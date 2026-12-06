@@ -24,6 +24,11 @@ printf '%s\n' 'Return the larger of two signed whole numbers.' |
   bash Examples/cell/run.sh --output output/cell
 ```
 
+To inspect files, describe the names and human-readable sizes you want
+returned. Linen provides a read-only effect for the immediate entries of
+the worker's current directory. Run the compiled worker from the directory
+you want it to inspect.
+
 The launcher seeds a local Git branch with the request and provides the
 checkout's pinned Lean and Linen resources. Lode reports the inferred
 interface, the build result, and the published commit. Without `--output`,

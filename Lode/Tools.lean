@@ -389,7 +389,7 @@ def specs : Array Model.ToolSpec := #[
          ("enum", toJson #["pending", "in_progress", "completed", "cancelled"])])]
       ["content", "status"])])] ["todos"] },
   { name := "init_cell"
-    description := "Initialize a new standalone effect-free Linen cell in the project directory. Writes a pinned Lake project and the standard JSON-RPC stdio wrapper without replacing existing project files. Call with {}. Follow the returned authoring guide and call write_cell before building."
+    description := "Initialize a standalone Linen cell in the project directory. Writes a pinned Lake project and the standard JSON-RPC stdio wrapper without replacing existing project files. Call with {}. The returned authoring guide lists the supported effect rows. Call write_cell before building."
     schema := object [] [] },
   { name := "write_cell"
     description := "Write the two Lean modules of a standard Linen cell. Supply both complete sources each time, including their imports. This creates or replaces only Cell/Contract.lean and Cell/Implementation.lean."

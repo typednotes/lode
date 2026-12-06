@@ -71,8 +71,8 @@
   different content cause a refusal before files are written. Existing Git
   ignore rules are preserved. `write_cell` accepts both complete Lean modules
   and can write only `Cell/Contract.lean` and `Cell/Implementation.lean`.
-  The wrapper type-checks the entry
-  point against the signature with an empty effect row. `check` builds it
+  The wrapper type-checks the entry point against the signature and the
+  standalone effect rows supported by Linen. `check` builds it
   and `publish` records it in Git. Signed packages require separate compiler
   evidence and signing authority.
 - **S12. Per-run limits.** The default monotonic run deadline is 3600 seconds.

@@ -808,13 +808,13 @@ defaultTargets = ["Demo"]
 [[require]]
 name = "linen"
 git = "https://github.com/typednotes/linen"
-rev = "15bbf04869775d0830242b5a6f321ff5e39d4386"
+rev = "8699cfee4bccf92beea3d347ab95db26cb58593b"
 
 [[lean_lib]]
 name = "Demo"
 ```
 
-Use `leanprover/lean4:v4.36.0` in `lean-toolchain` with Linen 5.2.0.
+Use `leanprover/lean4:v4.36.0` in `lean-toolchain` with Linen 5.3.0.
 Run `lake update` after changing requirements and commit the resulting
 manifest. Lode can do this when the appropriate tools are allowed. The first
 Linen build may take longer than the tiny no-dependency smoke test.

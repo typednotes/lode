@@ -63,7 +63,7 @@ jq -n --arg url "$url" --rawfile contract "$work/contract" --rawfile body "$work
 run() {
   without_lode_env env LODE_WORKDIR="$work/state" \
     LODE_PACKAGE_CACHE="$work/cache" LODE_LINEN_REV="$revision" LODE_CHECK_TIMEOUT=90 \
-    "$built_lode" run --config "$1" < "$work/intent"
+    "$built_lode" run --config "$1" < "${2:-$work/intent}"
 }
 run "$work/run.json"
 sessions=("$work"/state/sessions/*)
@@ -79,6 +79,27 @@ printf '%s\n' '{"jsonrpc":"2.0","method":"call","id":1,"params":[9,4]}' \
   '{"jsonrpc":"2.0","method":"call","id":2,"params":[9]}' |
   "$worker" | jq -es 'length == 2 and .[0].result == 13 and .[1].error.code == -32602' >/dev/null
 
+# A standalone directory Cell runs its metadata effects relative to the caller's directory.
+git clone -q --bare "$work/seed" "$work/directory.git"
+jq --arg url "file://$work/directory.git" \
+  --rawfile contract "$test_root/test/fixtures/DirectoryContract.lean" \
+  --rawfile implementation "$test_root/test/fixtures/DirectoryImplementation.lean" '
+  .source.url = $url | .model.script[0].calls[2].arguments = {$contract, $implementation}' \
+  "$work/run.json" > "$work/directory.json"
+printf '%s\n' 'List regular files in the current directory with human-readable sizes.' > "$work/directory-intent"
+run "$work/directory.json" "$work/directory-intent" 2>"$work/directory.err"
+directory_checkout="$(sed -n 's/^\[lode\] checkout //p' "$work/directory.err")/project"
+directory_worker="$directory_checkout/.lake/build/bin/cell-worker"
+[[ -x "$directory_worker" ]] || { cat "$work/directory.err" >&2; exit 1; }
+git -C "$work/directory.git" show main:project/Cell/Implementation.lean |
+  cmp - "$test_root/test/fixtures/DirectoryImplementation.lean"
+mkdir -p "$work/entries/subdir"
+printf '1234567' > "$work/entries/small file.txt"
+head -c 1536 /dev/zero > "$work/entries/large.bin"
+ln -s large.bin "$work/entries/link"
+(cd "$work/entries" && printf '%s\n' '{"jsonrpc":"2.0","method":"call","id":1,"params":[]}' | "$directory_worker") |
+  jq -e '(.result | sort_by(.name)) == [{name:"large.bin", size:"1.5 KiB"}, {name:"small file.txt", size:"7 B"}]' >/dev/null
+
 # A conflict in the last generated source file must leave the project untouched.
 jq '.tools = ["init_cell","write"] |
   .model.script = [{calls:[{name:"write",arguments:{path:"Main.lean",content:"original"}},
@@ -89,4 +110,4 @@ run "$work/conflict.json" 2>"$work/conflict.err"
 grep -q 'init_cell: Main.lean already exists' "$work/conflict.err"
 conflict="$(sed -n 's/^\[lode\] checkout //p' "$work/conflict.err")/project"
 [[ ! -e "$conflict/lakefile.toml" && "$(cat "$conflict/Main.lean")" == original ]]
-printf 'PASS: cell scaffold, build, publication, worker calls and conflict refusal\n'
+printf 'PASS: cell scaffold, build, publication, pure and directory worker calls, and conflict refusal\n'
