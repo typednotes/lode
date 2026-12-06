@@ -1,7 +1,7 @@
 # Linen cell output
 
 Describe the computation in a Lode build session. For a new standalone
-effect-free cell, Lode infers the typed contract, authors the implementation
+Cell, Lode infers the typed contract, authors the implementation
 and codecs, and uses Linen's pinned Lake project and JSON-RPC stdio wrapper to
 build the `cell-worker` target. After Lode publishes the source, use the export
 workflow below to package the worker with compiler attestation and signing
@@ -49,7 +49,7 @@ linen cell pack trust.gpg selection.json worker.cell
 ```
 
 The ZIP wrapper preserves the signed manifest and lets Linen inspect or run
-its members directly. [Linen Cell archives](https://github.com/typednotes/linen/blob/v5.2.0/docs/cell-packages.md#exchange-a-signed-package-as-a-cell-file).
+its members directly. [Linen Cell archives](https://github.com/typednotes/linen/blob/v5.3.0/docs/cell-packages.md#exchange-a-signed-package-as-a-cell-file).
 
 Exercise all four Lode outputs, including signing and verifying a disposable
 addition worker.

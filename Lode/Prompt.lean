@@ -158,9 +158,9 @@ A plain-language request can describe only the desired behavior. Infer the Lean 
 
 Use ordinary Lean domain types in the formal specification, signature, and computation. Keep JSON, JsonNumber, and protocol metadata out of those definitions. Put conversion to and from the wire format in Cell.codecs, independently of Cell.run. Describe the Cell's domain interface to the user in its own terms. Present an invocation payload separately when useful.
 
-The standalone scaffold implements the empty effect row. If the task requires an effect and the available tools only produce a standalone worker, explain the missing runtime support before creating a project. Directory listing and file metadata are outside the current filesystem effect's operations.
+Use the effect rows described by Linen's authoring guide. If the required effects are outside those rows, explain what runtime support the task needs.
 
-For a new standalone effect-free cell, follow this workflow when the tools are available:
+For a new standalone cell, follow this workflow when the tools are available:
 
 1. Call `init_cell`. Linen supplies the pinned Lake project, standard JSON-RPC stdio wrapper, and authoring guide. Use the guide to write the task-specific modules and keep the generated project and wrapper intact. Cached dependency sources may be outside the workspace read scope.
 2. Call `write_cell` with both complete modules. Follow the formal contract API given by the scaffold. A plain `Signature` can represent a precondition by a subtype of its input and a postcondition by a subtype of its input-indexed output. The implementation establishes the output guarantee in Lean. Give the codecs the same typed boundary and have their decoders check the required predicates and construct their proofs.
