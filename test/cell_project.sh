@@ -13,6 +13,7 @@ ln -s "$linen" "$work/cache/linen/$revision"
 printf 'notes/\n' >"$work/seed/project/.gitignore"
 seed_remote "$work/seed" "$work/remote.git"
 url="file://$work/remote.git"
+printf 'Compute the sum of two input numbers.\n' > "$work/intent"
 cat >"$work/contract" <<'LEAN'
 import Linen.System.Cell
 
@@ -58,14 +59,16 @@ jq -n --arg url "$url" --rawfile contract "$work/contract" --rawfile body "$work
      call("check"; {targets:["cell-worker"]}),
      call("publish"; {message:"Publish cell"})]}, {text:"Done."}]}}' >"$work/run.json"
 run() {
-  printf 'Initialize a cell project.\n' | without_lode_env env LODE_WORKDIR="$work/state" \
+  without_lode_env env LODE_WORKDIR="$work/state" \
     LODE_PACKAGE_CACHE="$work/cache" LODE_LINEN_REV="$revision" LODE_CHECK_TIMEOUT=90 \
-    "$built_lode" run --config "$1"
+    "$built_lode" run --config "$1" < "$work/intent"
 }
 run "$work/run.json"
 sessions=("$work"/state/sessions/*)
-jq -es '[.[] | select(.type == "tool_results") | .results[]] |
-  length == 5 and all(.[]; .isError == false)' "${sessions[0]}/log.jsonl" >/dev/null
+jq -es --rawfile intent "$work/intent" '
+  any(.[]; .type == "user" and .text == $intent) and
+  ([.[] | select(.type == "tool_results") | .results[]] |
+    length == 5 and all(.[]; .isError == false))' "${sessions[0]}/log.jsonl" >/dev/null
 [[ "$(git -C "$work/remote.git" show main:project/.gitignore)" == $'notes/\n.lake/' ]]
 git -C "$work/remote.git" show main:project/lake-manifest.json |
   jq -e --arg revision "$revision" '.packages | length == 1 and .[0].rev == $revision' >/dev/null

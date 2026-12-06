@@ -157,17 +157,18 @@ produces `nothing to publish`: seed a fresh demo for a repeatable first run.
 
 ### The runnable walkthrough
 
-The [addition-cell example](../Examples/cell-addition/README.md) uses
-GPT-6.2 Sol with `OPENAI_API_KEY` from the checkout's `.env`. Lode starts a
-standard Linen worker project with `init_cell`, then asks the model to write
-the contract, codecs and implementation before building and publishing to
-local Git.
+The [cell example](../Examples/cell/README.md) uses GPT-6.2 Sol with
+`OPENAI_API_KEY` from the checkout's `.env`. Describe the desired computation
+at the terminal prompt or pipe it via stdin. Lode infers the Lean contract,
+writes the codecs and implementation, builds the standard Linen worker, and
+publishes its source to local Git.
 
 For your own effect-free cell, start a build session on an existing branch.
 If you specify a tool allowlist, include `init_cell`, `write_cell`, `check` and
-`publish`. Ask Lode to initialize the cell, implement your contract, and
-build the `cell-worker` target. You can call the built worker with a line of
-JSON-RPC on stdin or package it with [compiler evidence](cell-output.md).
+`publish`. Describe the behavior you want and any constraints on the inputs or
+result. Lode supplies the formal contract and builds the worker. You can call
+the built worker with a line of JSON-RPC on stdin or package it with
+[compiler evidence](cell-output.md).
 
 ## 3. Choose a real model
 

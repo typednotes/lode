@@ -31,7 +31,7 @@ functions and graphs answer as intended.
 
 **Lode 0.7.0** adds browser OAuth, MCP over Streamable HTTP, and signed
 Linen cell exports. It replaces the Python demos and test harness with
-[one addition-cell walkthrough](Examples/cell-addition/README.md)
+[one cell walkthrough](Examples/cell/README.md)
 and a Lean/Bash test suite. See the [changelog](CHANGELOG.md#070--2026-12-03).
 
 **Lode 0.6.0** adds operator settings, managed and session-local model keys,
@@ -127,11 +127,11 @@ New to Lode? Start with the **[illustrated user guide](docs/user-guide.md)**:
 a no-key local demo, CLI and curl cookbooks, planning and steering, tool
 policies, compiler/LSP feedback, and typed functions and graphs for Lun.
 
-The [addition-cell walkthrough](Examples/cell-addition/README.md) uses GPT-6.2 Sol
-to write a typed cell contract and implementation. Lode's `init_cell` tool
-uses Linen's scaffold to prepare the project and worker wrapper. Lode builds
-and publishes the result to local Git. The example uses `OPENAI_API_KEY` from
-`.env`.
+The [cell walkthrough](Examples/cell/README.md) reads a plain-language
+specification from stdin. Lode uses GPT-6.2 Sol to
+derive a Lean signature, implementation and JSON codecs. Linen supplies the
+project and worker wrapper. Lode builds and publishes the result to local Git
+using `OPENAI_API_KEY` from `.env` for its model calls.
 
 ### Build
 

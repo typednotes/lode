@@ -1,10 +1,11 @@
 # Linen cell output
 
-For a new standalone effect-free cell, use Lode's `init_cell` tool in a
-build session. It writes the pinned Lake project and a JSON-RPC stdio wrapper.
-The session authors the typed contract and implementation and builds the
-`cell-worker` target. After publishing the source, use the export workflow
-below to package the worker with compiler attestation and signing authority.
+Describe the computation in a Lode build session. For a new standalone
+effect-free cell, Lode infers the typed contract, authors the implementation
+and codecs, and uses Linen's pinned Lake project and JSON-RPC stdio wrapper to
+build the `cell-worker` target. After Lode publishes the source, use the export
+workflow below to package the worker with compiler attestation and signing
+authority.
 
 A compiler with access to the signing key can build and package a worker
 from a published session. The target must implement Linen's positional

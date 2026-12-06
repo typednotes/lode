@@ -6,7 +6,7 @@
 - [Local testing](local-testing.md)
 - [Operator settings, credentials and compiled extensions](architecture/lode.md)
 - [Repository README and API](../README.md)
-- [Generate and run an addition cell](../Examples/cell-addition/README.md)
+- [Generate and run a cell](../Examples/cell/README.md)
 - [Export a signed Linen cell](cell-output.md)
 - [Project contracts](../SPEC.md)
 

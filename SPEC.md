@@ -59,7 +59,11 @@
   Git output returns immutable coordinates. Source package output is a gzip
   archive of the tracked project tree. Files are staged before publication to
   a new directory. Failed exports leave no deliverable at that destination.
-- **S11. Cell project scaffold.** `init_cell` takes no arguments and requires
+- **S11. Cell authoring.** The build prompt accepts a description of behavior
+  for a standalone cell and guides Lode to derive a Lean signature with
+  input-dependent results, preconditions and postconditions as needed. Its
+  codecs reconstruct the required witnesses at the wire boundary.
+  `init_cell` takes no arguments and requires
   the build agent and session tool permission. It applies the standard
   Linen scaffold in the selected project directory using the operator's
   Linen revision and Lean toolchain. Existing scaffold files with
@@ -78,5 +82,5 @@ process tests are [`test/settings.sh`](test/settings.sh),
 [`test/McpSmoke.lean`](test/McpSmoke.lean), [`test/cell_artifact.sh`](test/cell_artifact.sh),
 [`test/output.sh`](test/output.sh), and [`test/cell_project.sh`](test/cell_project.sh),
 all run by [`test/run.sh`](test/run.sh). The live
-[addition example](Examples/cell-addition/README.md) uses OpenAI to author an
-addition cell, then builds its native worker and publishes the source to local Git.
+[cell example](Examples/cell/README.md) reads the user's specification on stdin
+and uses OpenAI to author, build, and publish its cell source to local Git.

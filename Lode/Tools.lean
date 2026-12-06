@@ -389,7 +389,7 @@ def specs : Array Model.ToolSpec := #[
          ("enum", toJson #["pending", "in_progress", "completed", "cancelled"])])]
       ["content", "status"])])] ["todos"] },
   { name := "init_cell"
-    description := "Initialize a new standalone effect-free Linen cell in the project directory. Writes a pinned Lake project and the standard JSON-RPC stdio wrapper without replacing existing project files. Call with {}. The result gives the interfaces to implement before running check."
+    description := "Initialize a new standalone effect-free Linen cell in the project directory. Writes a pinned Lake project and the standard JSON-RPC stdio wrapper without replacing existing project files. Call with {}. Follow the returned authoring guide and call write_cell before building."
     schema := object [] [] },
   { name := "write_cell"
     description := "Write the two Lean modules of a standard Linen cell. Supply both complete sources each time, including their imports. This creates or replaces only Cell/Contract.lean and Cell/Implementation.lean."
@@ -548,8 +548,9 @@ private def initCell (env : Env) : IO (String × Bool) := do
   let config ← IO.ofExcept (env.cellProject.mapError report)
   let edits ← IO.ofExcept ((← (Project.scaffold config (readCellFile env)).run).mapError report)
   writeCellFiles env edits
-  return ("Cell project initialized. Use write_cell to supply the two task-specific modules. " ++
-    Project.authoringGuide ++ s!" Run check with target {Project.target}, then publish the sources.", false)
+  return ("Cell project initialized. Supply both task-specific modules with write_cell before building. " ++
+    "Use `open System.Cell` in the contract for the unqualified names in Linen's guide. " ++
+    Project.authoringGuide ++ s!" Then run check with target {Project.target} and publish the sources.", false)
 
 /-- Write the two cell modules without granting general write access. -/
 private def writeCell (env : Env) (sources : Project.Sources) : IO (String × Bool) := do

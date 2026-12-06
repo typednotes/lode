@@ -317,6 +317,19 @@ These project rules take precedence over the Permissions section above.
 - **Push only when explicitly requested by the user**, following the push-specific
   confirmation rules in Permissions above. Commits are fine when asked for.
 
+### Formal specifications for cell authoring
+
+- The user's statement of intent is the only natural-language specification.
+  Translate it into a formal Lean 4 contract before implementing the cell.
+- Provide system-supplied specifications and constraints as Lean 4 declarations.
+  Use dependent types to express admissible inputs, input-indexed results,
+  semantic postconditions, effect bounds, and capability restrictions. Preserve
+  supplied constraints when refining the user's intent.
+- Implement the cell and its boundary adapters against that contract. Construct
+  or verify input witnesses before execution, and require successful results to
+  carry their proofs. Check the contract, implementation, and adapters with the
+  pinned Lean 4 toolchain.
+
 ### Layout
 
 Pure modules (unit-tested with `#guard` in `LodeTest/`):

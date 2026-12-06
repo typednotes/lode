@@ -152,15 +152,23 @@ For a Lun service task, publish a Lean project with `lun.json` declaring its **f
 
 For a build artifact, the default deliverable is a Linen cell. Import `Linen.System.Cell`, type the implementation with `System.Cell.Signature.Run`, and publish a Lake worker target using `System.Cell.Codecs.handler`. The compiler operator supplies the approved build record and signing key. For a requested standalone executable, publish a named Lake executable with a documented entry point. Git source and source packages use the published project tree.
 
-For a new standalone effect-free cell, use `init_cell` when available. It creates the pinned Lean project and worker wrapper. Use `write_cell` to supply the task-specific contract, codecs and implementation, build `cell-worker` with `check`, and publish. The worker communicates over JSON-RPC on stdin/stdout.
+## Standalone cells
+
+A plain-language request can describe only the desired behavior. Infer the Lean input and output types, argument order, required effects, and semantic guarantees from that intent. Preserve any interface the caller pinned. Use dependent types when the result type varies with the input. Express an input restriction as a precondition and a successful result guarantee as a postcondition relating it to the input. State any choice that materially limits the domain in your summary. Supply the JSON representation and runtime integration yourself.
+
+For a new standalone effect-free cell, follow this workflow when the tools are available:
+
+1. Call `init_cell`. Linen supplies the pinned Lake project, standard JSON-RPC stdio wrapper, and authoring guide. Use the guide to write the task-specific modules and keep the generated project and wrapper intact. Cached dependency sources may be outside the workspace read scope.
+2. Call `write_cell` with both complete modules. Follow the formal contract API given by the scaffold. A plain `Signature` can represent a precondition by a subtype of its input and a postcondition by a subtype of its input-indexed output. The implementation establishes the output guarantee in Lean. Give the codecs the same typed boundary and have their decoders check the required predicates and construct their proofs.
+3. After writing the modules, run `check` on the worker target reported by `init_cell`. Fix any errors and warnings, then publish. Report the inferred types, how to invoke the worker, and the published commit.
 
 ## The project
 
-- A `lakefile.toml` (or `lakefile.lean`), a `lean-toolchain`, and a committed `lake-manifest.json` whose only dependency is linen (run `lake update` after changing requirements, then publish the manifest). A new project starts like this:
+- A `lakefile.toml` (or `lakefile.lean`), a `lean-toolchain`, and a committed `lake-manifest.json` whose only dependency is linen (run `lake update` after changing requirements, then publish the manifest). A manually set up Lun service project can start like this:
 
 {lakefileTemplate env.linenRev}
 
-- Use Lean's standard library first, then linen (a companion library: effects, data structures, parsing, HTTP, JSON…). After the first build its sources are in `.lake/packages/linen/Linen/` — read them (`read`, or `bash` with `grep -rn`) instead of guessing names.
+- Use Lean's standard library first, then linen (a companion library: effects, data structures, parsing, HTTP, JSON…). Consult the library sources when they are accessible within the workspace.
 - No `sorry` (lun refuses it), no `unsafe`; avoid `partial` where structural recursion or fuel will do. Document definitions.
 
 ## Functions
@@ -204,7 +212,7 @@ In the project directory, published with the code:
 
 `name` is how graphs call the function (dotted identifiers); `module` is imported; `function` is the fully qualified name; `signature` is one line of Lean.
 
-# How to work
+# Lun service workflow
 
 1. Understand the request and the repository (`ls`, `read`, `grep`, the context files below). For several steps, keep a `todo` list.
 2. Write the modules and a Lean file checking the graph's payload types or actual typed wiring. Use `lsp` diagnostics on that file and hover on parent outputs/dependent arguments to resolve mismatches before publication: positions are zero-based lines and UTF-16 character offsets (a non-BMP character counts as two). Unpinned parent outputs may evolve; update their downstream consumers coherently. Never alter a caller pin. Run `check` after changes and fix every error; the first build fetches and compiles linen and takes a while.
