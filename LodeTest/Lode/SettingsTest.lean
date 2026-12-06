@@ -12,6 +12,13 @@ private def settings (doc : String) : Except String Settings.File := Json.parse 
 #guard (settings "{\"secrets\":{\"token\":\"fixture\"}}").isOk == false
 #guard (settings "{\"model\":{\"apiKey\":\"fixture\"}}").isOk == false
 #guard (settings "{\"maxSteps\":-1}").isOk == false
+#guard (settings "{\"maxSteps\":\"unlimited\"}").isOk
+#guard (settings "{\"runTimeout\":3600}").toOption.bind (·.runTimeout) == some 3600
+#guard (settings "{\"runTimeout\":-1}").isOk == false
+#guard (settings "{\"maxSteps\":12,\"maxUsd\":\"0.50\"}").isOk == false
+#guard (Budget.parseUsd "0.125").toOption == some 125000
+#guard (Budget.parseUsd "0.0000001").isOk == false
+#guard ({ limit := 100, inputRate := 2500000, outputRate := 10000000 } : Budget.Pricing).quote 3 2 == 28
 #guard (settings "{\"allowLocal\":\"true\"}").isOk == false
 
 -- S2: presets use each provider's supported endpoint.

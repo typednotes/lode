@@ -13,26 +13,29 @@ ln -s "$linen" "$work/cache/linen/$revision"
 printf 'notes/\n' >"$work/seed/project/.gitignore"
 seed_remote "$work/seed" "$work/remote.git"
 url="file://$work/remote.git"
+printf 'Compute the sum of two input numbers.\n' > "$work/intent"
 cat >"$work/contract" <<'LEAN'
 import Linen.System.Cell
 
 namespace Cell
 open Lean System.Cell
 
-/-- The worker takes two naturals and returns a natural without effects. -/
-abbrev signature : Signature := ⟨Nat × Nat, fun _ => Nat, []⟩
+/-- The worker returns the sum of its inputs without effects. -/
+abbrev spec : Contract where
+  shape := ⟨Nat × Nat, fun _ => Nat, []⟩
+  Ensures input result := result = input.1 + input.2
+
+abbrev signature := spec.signature
 
 /-- Ordered JSON arguments are adapted to the typed pair. -/
 def codecs : IO (Codecs signature) := do
   let digest ← Digest.ofBytes "cell scaffold test".toUTF8
-  return {
-    contract := ⟨digest⟩, id := ⟨digest⟩
-    encodeInput := fun (left, right) => [toJson left, toJson right]
-    decodeInput := fun
-      | [left, right] => return (← fromJson? left, ← fromJson? right)
-      | _ => .error "expected two naturals"
-    encodeOutput := fun _ => toJson
-    decodeOutput := fun _ => fromJson? }
+  let arguments := ((ArgumentCodec.one Nat).pair (.one Nat)).refine fun _ => .ok ⟨True.intro⟩
+  return Codecs.withArguments ⟨digest⟩ ⟨digest⟩ arguments (fun _ result => toJson result.val)
+    fun input json => do
+      let total ← fromJson? (α := Nat) json
+      if correct : total = input.val.1 + input.val.2 then return ⟨total, correct⟩
+      else throw "incorrect sum"
 
 end Cell
 LEAN
@@ -43,10 +46,10 @@ namespace Cell
 open Control.Monad.Effect
 
 /-- Add both natural numbers. -/
-def run : signature.Run := fun (left, right) => pure (left + right)
+def run : signature.Run := fun input => pure ⟨input.val.1 + input.val.2, rfl⟩
 
 /-- Running the cell agrees with natural-number addition. -/
-theorem run_spec (left right : Nat) : (run (left, right)).run = left + right := rfl
+theorem run_spec (left right : Nat) : (run ⟨(left, right), True.intro⟩).run.val = left + right := rfl
 
 end Cell
 LEAN
@@ -58,14 +61,16 @@ jq -n --arg url "$url" --rawfile contract "$work/contract" --rawfile body "$work
      call("check"; {targets:["cell-worker"]}),
      call("publish"; {message:"Publish cell"})]}, {text:"Done."}]}}' >"$work/run.json"
 run() {
-  printf 'Initialize a cell project.\n' | without_lode_env env LODE_WORKDIR="$work/state" \
+  without_lode_env env LODE_WORKDIR="$work/state" \
     LODE_PACKAGE_CACHE="$work/cache" LODE_LINEN_REV="$revision" LODE_CHECK_TIMEOUT=90 \
-    "$built_lode" run --config "$1"
+    "$built_lode" run --config "$1" < "$work/intent"
 }
 run "$work/run.json"
 sessions=("$work"/state/sessions/*)
-jq -es '[.[] | select(.type == "tool_results") | .results[]] |
-  length == 5 and all(.[]; .isError == false)' "${sessions[0]}/log.jsonl" >/dev/null
+jq -es --rawfile intent "$work/intent" '
+  any(.[]; .type == "user" and .text == $intent) and
+  ([.[] | select(.type == "tool_results") | .results[]] |
+    length == 5 and all(.[]; .isError == false))' "${sessions[0]}/log.jsonl" >/dev/null
 [[ "$(git -C "$work/remote.git" show main:project/.gitignore)" == $'notes/\n.lake/' ]]
 git -C "$work/remote.git" show main:project/lake-manifest.json |
   jq -e --arg revision "$revision" '.packages | length == 1 and .[0].rev == $revision' >/dev/null

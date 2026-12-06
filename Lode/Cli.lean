@@ -54,6 +54,9 @@ def usage : String :=
   "serve and run accept --settings FILE (TOML or JSON), or LODE_SETTINGS.\n" ++
   "Environment values override settings. --config still names a session request.\n" ++
   "run enables local mode. LODE_MODEL_* configure the default model.\n" ++
+  "LODE_RUN_TIMEOUT defaults to 3600 seconds per run. Set 0 to disable the deadline.\n" ++
+  "LODE_MAX_STEPS defaults to unlimited. In USD mode set LODE_MAX_USD and the\n" ++
+  "upper rates LODE_INPUT_USD_PER_MILLION and LODE_OUTPUT_USD_PER_MILLION.\n" ++
   "LODE_WORKDIR defaults to $HOME/.local/state/lode for run.\n" ++
   "Do not run concurrent processes against the same LODE_WORKDIR.\n"
 

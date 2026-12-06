@@ -157,17 +157,18 @@ produces `nothing to publish`: seed a fresh demo for a repeatable first run.
 
 ### The runnable walkthrough
 
-The [addition-cell example](../Examples/cell-addition/README.md) uses
-GPT-6.2 Sol with `OPENAI_API_KEY` from the checkout's `.env`. Lode starts a
-standard Linen worker project with `init_cell`, then asks the model to write
-the contract, codecs and implementation before building and publishing to
-local Git.
+The [cell example](../Examples/cell/README.md) uses GPT-6.2 Sol with
+`OPENAI_API_KEY` from the checkout's `.env`. Describe the desired computation
+at the terminal prompt or pipe it via stdin. Lode infers the Lean contract,
+writes the codecs and implementation, builds the standard Linen worker, and
+publishes its source to local Git.
 
 For your own effect-free cell, start a build session on an existing branch.
 If you specify a tool allowlist, include `init_cell`, `write_cell`, `check` and
-`publish`. Ask Lode to initialize the cell, implement your contract, and
-build the `cell-worker` target. You can call the built worker with a line of
-JSON-RPC on stdin or package it with [compiler evidence](cell-output.md).
+`publish`. Describe the behavior you want and any constraints on the inputs or
+result. Lode supplies the formal contract and builds the worker. You can call
+the built worker with a line of JSON-RPC on stdin or package it with
+[compiler evidence](cell-output.md).
 
 ## 3. Choose a real model
 
@@ -345,9 +346,30 @@ LODE_MAX_STEPS=12 LODE_CHECK_TIMEOUT=300 LODE_MODEL_TIMEOUT=120 \
   "$lode" run --repo "$demo/cli.git" --branch main < "$demo/task.md"
 ```
 
-`LODE_MAX_STEPS` bounds model calls per run, not wall-clock seconds. Timeouts
-are separate. Reaching the step limit records `out_of_fuel` and exits `1`;
-you can resume the session with another task and a suitable bound.
+`LODE_RUN_TIMEOUT` sets an elapsed-time deadline in seconds. It defaults to
+`3600`. Set it to `0` to disable the deadline. The deadline stops new steps
+and caps local build and model-request timeouts. Ongoing I/O may need time to
+unwind. Reaching the deadline records `run_timeout` and exits `1`.
+
+`LODE_MAX_STEPS` optionally sets the number of main model steps per run. It
+defaults to `unlimited`. Reaching a step limit records `out_of_fuel` and
+exits `1`. A resumed run gets fresh limits.
+
+Select a USD budget with `LODE_MAX_USD` for direct Responses API calls. Supply
+upper USD rates per million tokens in `LODE_INPUT_USD_PER_MILLION` and
+`LODE_OUTPUT_USD_PER_MILLION` for the selected model and service tier. Include
+the highest applicable input rate, including cache writes and long context.
+Lode counts the proposed input, reserves the configured maximum output before
+each request, and stops if the request would exceed the remaining budget.
+Compactions share that budget, and a failed completion ends the run without a
+retry. The budget covers model token charges at the configured rates. Set
+`LODE_MODEL_MAX_TOKENS` to control how much output is reserved per call.
+
+The operator settings file accepts `runTimeout` in seconds and `maxSteps`
+as an integer or `"unlimited"`,
+or `maxUsd`, `inputUsdPerMillion`, and `outputUsdPerMillion` as quoted decimal
+strings. Select one limit mode. The environment also accepts either setting
+and takes precedence over the file.
 
 CLI resume does not accept `--repo`, `--agent` or other launch flags. For
 live agent changes and question/answer interaction, use HTTP.
@@ -786,13 +808,13 @@ defaultTargets = ["Demo"]
 [[require]]
 name = "linen"
 git = "https://github.com/typednotes/linen"
-rev = "83f8df26d9f6c85fde89f58e28b3ce9f86ae7768"
+rev = "15bbf04869775d0830242b5a6f321ff5e39d4386"
 
 [[lean_lib]]
 name = "Demo"
 ```
 
-Use `leanprover/lean4:v4.36.0` in `lean-toolchain` with Linen 5.1.0.
+Use `leanprover/lean4:v4.36.0` in `lean-toolchain` with Linen 5.2.0.
 Run `lake update` after changing requirements and commit the resulting
 manifest. Lode can do this when the appropriate tools are allowed. The first
 Linen build may take longer than the tiny no-dependency smoke test.
@@ -1136,7 +1158,7 @@ caller rather than asking for a Bash/HTTP bypass.
 
 ### A run ends without the expected result
 
-Read the final event (`run_finished`, `error`, `out_of_fuel`, `aborted` or
+Read the final event (`run_finished`, `error`, `out_of_fuel`, `run_timeout`, `aborted` or
 `interrupted`), tool errors and status. Check for a pending user decision on
 question-capable builds. Resubmit a task only after addressing its actual cause.
 

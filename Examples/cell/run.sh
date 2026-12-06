@@ -3,22 +3,25 @@ set +x
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
-example="$root/Examples/cell-addition"
 lode="$root/.lake/build/bin/lode"
 linen="$root/.lake/packages/linen"
 model=gpt-6.2-sol
 usage() {
   cat <<HELP
-Usage: bash Examples/cell-addition/run.sh [--output NEW_DIR]
+Usage: bash Examples/cell/run.sh [--output NEW_DIR]
 
-Ask OpenAI to generate, build and publish a Lean addition cell through Lode.
+Describe a computation on stdin. Lode uses OpenAI to generate, build and publish a Lean cell.
+On a terminal, enter the specification and press Ctrl-D when finished.
 Uses OPENAI_API_KEY and optional LODE_MODEL_NAME from $root/.env.
 The default model is $model.
+LODE_RUN_TIMEOUT sets the elapsed-time limit in seconds (default 3600, 0 disables it).
+LODE_MAX_STEPS adds a step cap. Use unlimited to select no step cap.
+LODE_MAX_USD selects a USD limit with the configured input and output token rates.
 
-  --output NEW_DIR  Save the run here (default: output/cell-addition.XXXXXX)
+  --output NEW_DIR  Save the run here (default: output/cell.XXXXXX)
   -h, --help        Show this help
 
-Example: bash Examples/cell-addition/run.sh --output output/cell-addition
+Example: printf '%s\n' 'Return the length of the input text.' | bash Examples/cell/run.sh
 HELP
 }
 case ${1:-} in
@@ -29,6 +32,12 @@ case ${1:-} in
 esac
 [[ -x "$lode" && -d "$linen" ]] || { printf 'Run lake build lode first.\n' >&2; exit 1; }
 [[ -f "$root/.env" ]] || { printf 'Set OPENAI_API_KEY in %s/.env.\n' "$root" >&2; exit 1; }
+if [[ -t 0 ]]; then
+  printf 'Describe what the cell should do. Press Ctrl-D when finished.\n' >&2
+fi
+spec="$(cat)"
+[[ "$spec" =~ [^[:space:]] ]] || { printf 'Provide a cell specification on stdin.\n' >&2; exit 2; }
+
 unset OPENAI_API_KEY
 model_settings="$(
   unset LODE_MODEL_NAME
@@ -45,15 +54,15 @@ if [[ $# == 2 ]]; then
   work="$(cd "$2" && pwd -P)"
 else
   mkdir -p "$root/output"
-  work="$(mktemp -d "$root/output/cell-addition.XXXXXX")"
+  work="$(mktemp -d "$root/output/cell.XXXXXX")"
 fi
 printf 'Run directory: %s\n' "$work" >&2
 
-# Give Lode an existing branch containing only the task brief.
+# Give Lode an existing branch containing only the user's specification.
 seed="$work/seed"
 repo="$work/project.git"
 git init -q -b main "$seed"
-cp "$example/task.md" "$seed/"
+printf '%s\n' "$spec" > "$seed/task.md"
 git -C "$seed" add task.md
 git -C "$seed" -c user.name=Example -c user.email=example@lode.invalid \
   -c commit.gpgsign=false commit -qm 'Add cell requirements'
@@ -65,18 +74,24 @@ mkdir -p "$work/cache/linen"
 ln -s "$linen" "$work/cache/linen/$linen_rev"
 
 (
-  for name in "${!LODE_@}"; do unset "$name"; done
-  printf 'Build and publish the cell specified in task.md.\n' |
-    LODE_WORKDIR="$work/state" LODE_MODEL_API=responses LODE_MODEL_NAME="$model" \
-    LODE_MODEL_BASE_URL=https://api.openai.com/v1 LODE_MODEL_API_KEY="$model_key" \
-    LODE_TOOLCHAIN="$(cat "$root/lean-toolchain")" LODE_LINEN_REV="$linen_rev" \
-    LODE_PACKAGE_CACHE="$work/cache" LODE_MAX_STEPS=20 LODE_CHECK_TIMEOUT=120 \
-    "$lode" run --config "$work/session.json"
+  for name in "${!LODE_@}"; do
+    case "$name" in
+      LODE_RUN_TIMEOUT|LODE_MAX_STEPS|LODE_MAX_USD|LODE_INPUT_USD_PER_MILLION|LODE_OUTPUT_USD_PER_MILLION|LODE_MODEL_MAX_TOKENS|LODE_SETTINGS) ;;
+      *) unset "$name" ;;
+    esac
+  done
+  LODE_WORKDIR="$work/state" LODE_MODEL_API=responses LODE_MODEL_NAME="$model" \
+  LODE_MODEL_BASE_URL=https://api.openai.com/v1 LODE_MODEL_API_KEY="$model_key" \
+  LODE_TOOLCHAIN="$(cat "$root/lean-toolchain")" LODE_LINEN_REV="$linen_rev" \
+  LODE_PACKAGE_CACHE="$work/cache" LODE_CHECK_TIMEOUT=120 \
+  "$lode" run --config "$work/session.json" < "$seed/task.md"
 )
 
 checkout=("$work"/state/sessions/*/checkout)
+worker="${checkout[0]}/.lake/build/bin/cell-worker"
 if [[ "$(git -C "$repo" rev-parse main)" == "$(git -C "$seed" rev-parse main)" ]] ||
-   [[ ! -x "${checkout[0]}/.lake/build/bin/cell-worker" ]]; then
+   [[ ! -x "$worker" ]]; then
   printf 'The run did not publish and build the requested cell. See %s/state.\n' "$work" >&2
   exit 1
 fi
+printf 'Run the compiled worker with JSON-RPC on stdin using this command.\n  %q\n' "$worker" >&2

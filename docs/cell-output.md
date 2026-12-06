@@ -1,10 +1,11 @@
 # Linen cell output
 
-For a new standalone effect-free cell, use Lode's `init_cell` tool in a
-build session. It writes the pinned Lake project and a JSON-RPC stdio wrapper.
-The session authors the typed contract and implementation and builds the
-`cell-worker` target. After publishing the source, use the export workflow
-below to package the worker with compiler attestation and signing authority.
+Describe the computation in a Lode build session. For a new standalone
+effect-free cell, Lode infers the typed contract, authors the implementation
+and codecs, and uses Linen's pinned Lake project and JSON-RPC stdio wrapper to
+build the `cell-worker` target. After Lode publishes the source, use the export
+workflow below to package the worker with compiler attestation and signing
+authority.
 
 A compiler with access to the signing key can build and package a worker
 from a published session. The target must implement Linen's positional
@@ -39,6 +40,16 @@ its signing key. The package commands emit `worker`, `manifest.asc` and
 the admission file's parent. The exported package can be opened by Linen's
 `System.Cell.openPackage` and called through its worker interfaces. Preserve
 the manifest bytes exactly, including whitespace.
+
+To share a signed export as one file, use `linen cell pack` with a selection
+that gives the package's `location`, `pin`, and `runtime`.
+
+```sh
+linen cell pack trust.gpg selection.json worker.cell
+```
+
+The ZIP wrapper preserves the signed manifest and lets Linen inspect or run
+its members directly. [Linen Cell archives](https://github.com/typednotes/linen/blob/v5.2.0/docs/cell-packages.md#exchange-a-signed-package-as-a-cell-file).
 
 Exercise all four Lode outputs, including signing and verifying a disposable
 addition worker.

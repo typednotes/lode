@@ -59,7 +59,12 @@
   Git output returns immutable coordinates. Source package output is a gzip
   archive of the tracked project tree. Files are staged before publication to
   a new directory. Failed exports leave no deliverable at that destination.
-- **S11. Cell project scaffold.** `init_cell` takes no arguments and requires
+- **S11. Cell authoring.** The build prompt accepts a description of behavior
+  for a standalone cell and guides Lode to derive a Lean signature with
+  input-dependent results, preconditions and postconditions as needed. The
+  formal interface uses Lean domain types. Its
+  codecs reconstruct the required witnesses at the wire boundary.
+  `init_cell` takes no arguments and requires
   the build agent and session tool permission. It applies the standard
   Linen scaffold in the selected project directory using the operator's
   Linen revision and Lean toolchain. Existing scaffold files with
@@ -70,6 +75,15 @@
   point against the signature with an empty effect row. `check` builds it
   and `publish` records it in Git. Signed packages require separate compiler
   evidence and signing authority.
+- **S12. Per-run limits.** The default monotonic run deadline is 3600 seconds.
+  Operators can change or disable it and select a nonnegative step count,
+  unlimited steps, or a USD model token budget. The deadline gates new work
+  and caps operation timeouts.
+  USD mode supports direct Responses API requests. Each main request and
+  compaction counts the proposed input before sending and reserves its maximum
+  output at the configured upper rates. Lode deducts reported token usage,
+  treats every input token at the upper rate, and stops on a failed or
+  unaccountable completion. The next user run starts a fresh budget.
 
 The [architecture](docs/architecture/lode.md) describes the boundaries with
 Liaison, Lun and Typednotes. Pure guards live in
@@ -78,5 +92,5 @@ process tests are [`test/settings.sh`](test/settings.sh),
 [`test/McpSmoke.lean`](test/McpSmoke.lean), [`test/cell_artifact.sh`](test/cell_artifact.sh),
 [`test/output.sh`](test/output.sh), and [`test/cell_project.sh`](test/cell_project.sh),
 all run by [`test/run.sh`](test/run.sh). The live
-[addition example](Examples/cell-addition/README.md) uses OpenAI to author an
-addition cell, then builds its native worker and publishes the source to local Git.
+[cell example](Examples/cell/README.md) reads the user's specification on stdin
+and uses OpenAI to author, build, and publish its cell source to local Git.
