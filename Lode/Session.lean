@@ -20,9 +20,7 @@
   the log while it runs; starting and ending a run are atomic with respect to
   the queue (`control`), so no message is lost between the two.
 
-  **The loop is total** (`typednotes/docs/services/agent.md` §4): `loop` is
-  structural in its fuel — at most `maxSteps` model calls per run — so it
-  cannot diverge whatever the model does; a run that spends its fuel says so.
+  The loop checks the operator's per-run limit and abort flag before each step.
 -/
 import Lean.Data.Json
 import Std.Data.HashMap
@@ -65,15 +63,17 @@ structure Config where
   modelOAuth : Option OAuth.Config := none
   /-- Local mode: `file://` repositories and the `scripted` model (tests). -/
   allowLocal : Bool := false
-  /-- At most this many model calls per run. -/
-  maxSteps : Nat := 200
+  /-- The operator's per-run step or model-spend limit. -/
+  runLimit : Budget.Limit := .unlimited
+  /-- Per-run wall-clock timeout. Zero disables the deadline. -/
+  runTimeoutMs : Nat := 3600 * 1000
   modelTimeoutMs : Nat := 600 * 1000
   gitTimeoutMs : Nat := 600 * 1000
   checkTimeoutMs : Nat := 1800 * 1000
   /-- Pre-built packages: `{cache}/linen/{rev}`. -/
   packageCache : Option FilePath := none
   /-- What new projects should require. -/
-  linenRev : String := "83f8df26d9f6c85fde89f58e28b3ce9f86ae7768"
+  linenRev : String := "15bbf04869775d0830242b5a6f321ff5e39d4386"
   /-- The Lean toolchain for new projects. -/
   toolchain : String := "leanprover/lean4:v4.36.0"
   /-- The tools included in this executable. The session policy still gates them. -/
@@ -389,41 +389,44 @@ def Session.transport (s : Session) : IO Model.Transport := do
   throw (IO.userError "no model credentials for this endpoint: send model credentials with the message")
 
 /-- `git show {localBase}:{path}/lun.json`: the manifest as published. -/
-private def publishedManifest (s : Session) : IO String := do
+private def publishedManifest (s : Session) (deadline : Option Nat) : IO String := do
   let m ← s.info.get
   let file := (if m.source.path.isEmpty then "" else m.source.path ++ "/") ++ "lun.json"
-  let r ← System.Process.run "git" #["show", s!"{m.workspace.localBase}:{file}"] s.cfg.gitTimeoutMs
+  let r ← System.Process.run "git" #["show", s!"{m.workspace.localBase}:{file}"]
+    (← Budget.capTimeout deadline s.cfg.gitTimeoutMs)
     (cwd := checkoutDir s.cfg s.id) (env := Process.hermeticGit)
   unless r.ok do
     throw (IO.userError s!"{file} is not in the published commit {m.workspace.remoteHead}: write it, then publish")
   return r.stdout
 
 /-- The tools' view of this session. -/
-def Session.toolEnv (s : Session) : IO Tools.Env := do
+def Session.toolEnv (s : Session) (deadline : Option Nat := none) : IO Tools.Env := do
   let m ← s.info.get
   let some _ready := CheckoutReady.check? m | throw (IO.userError "repository checkout is not ready")
   let root ← IO.FS.realPath (checkoutDir s.cfg s.id)
   let project := if m.source.path.isEmpty then [] else m.source.path.splitOn "/"
   let projectDir := project.foldl (fun (acc : FilePath) (c : String) => acc / c) root
   return {
-    root, project, abort := s.abort, checkTimeoutMs := s.cfg.checkTimeoutMs, todos := s.todos, extensions := s.cfg.extensions
+    root, project, deadline, abort := s.abort, checkTimeoutMs := s.cfg.checkTimeoutMs, todos := s.todos, extensions := s.cfg.extensions
     cellProject := System.Cell.Project.Config.check s.cfg.toolchain s.cfg.linenRev
-    seed := Workspace.seedCache s.cfg.packageCache projectDir s.cfg.gitTimeoutMs
+    seed := do Workspace.seedCache s.cfg.packageCache projectDir (← Budget.capTimeout deadline s.cfg.gitTimeoutMs)
     askUser := fun question => do
       let id ← newId
       s.updateMeta fun m => {m with question := some {id,question}}
       s.append (.event "user_question" question.text (← nowMs))
     publish := fun message => do
       let m ← s.info.get
-      let (st, report) ← Workspace.publish s.wctx m.source (← s.creds.get).repo (checkoutDir s.cfg s.id)
+      let ctx := { s.wctx with timeoutMs := ← Budget.capTimeout deadline s.cfg.gitTimeoutMs }
+      let (st, report) ← Workspace.publish ctx m.source (← s.creds.get).repo (checkoutDir s.cfg s.id)
         m.workspace message
       s.updateMeta ({ · with workspace := st })
       return report
     lunBuild := do
       let some lun := s.cfg.lun | throw (IO.userError "no lun is configured on this server (LODE_LUN_URL)")
       let m ← s.info.get
-      let pending ← Workspace.changes s.wctx (checkoutDir s.cfg s.id) m.workspace
-      let manifest ← IO.ofExcept (Lun.parseManifest (← publishedManifest s) |>.mapError IO.userError)
+      let ctx := { s.wctx with timeoutMs := ← Budget.capTimeout deadline s.cfg.gitTimeoutMs }
+      let pending ← Workspace.changes ctx (checkoutDir s.cfg s.id) m.workspace
+      let manifest ← IO.ofExcept (Lun.parseManifest (← publishedManifest s deadline) |>.mapError IO.userError)
       if let some bounds := m.executionBounds then
         for function in manifest.functions do
           let name ← IO.ofExcept ((function.getObjValAs? String "name").mapError IO.userError)
@@ -433,7 +436,7 @@ def Session.toolEnv (s : Session) : IO Tools.Env := do
           unless bounds.graphs.contains name do throw (IO.userError "lun.json declares a graph outside caller execution bounds")
       let cr ← s.creds.get
       let request ← IO.ofExcept ((Lun.checkedBuildRequest m.source m.workspace.remoteHead (cr.lun <|> cr.repo) manifest (m.buildContracts.getD {})).mapError IO.userError)
-      let status ← Lun.build lun request s.abort
+      let status ← Lun.build { lun with buildTimeoutMs := ← Budget.capTimeout deadline lun.buildTimeoutMs } request s.abort
       s.updateMeta ({ · with lastBuild := some status.id })
       let note := if pending.isEmpty then "" else
         s!"Note: lun built the published commit {m.workspace.remoteHead}; the workspace has unpublished changes ({Workspace.summarize pending}).\n\n"
@@ -452,7 +455,7 @@ def Session.toolEnv (s : Session) : IO Tools.Env := do
           bounded.call kind name body now s.cfg.token
         | none, none, none => Runtime.Call.inputOnly kind name body
         | _, _, _ => throw "execution credentials missing after restart; caller must refresh").mapError IO.userError
-      let (code, text) ← Lun.call lun id request
+      let (code, text) ← Lun.call { lun with callTimeoutMs := ← Budget.capTimeout deadline lun.callTimeoutMs } id request
       let (text, _) := Tools.truncateHead text 400 20000
       if code == 200 then return text
       else throw (IO.userError s!"lun answered {code}: {text}")
@@ -464,7 +467,8 @@ def Session.toolEnv (s : Session) : IO Tools.Env := do
 inductive Outcome where
   | done
   | aborted
-  | outOfFuel
+  | outOfFuel (steps : Nat)
+  | timedOut
   | failed (message : String)
   | awaitingAnswer
 
@@ -473,6 +477,7 @@ structure Run where
   agent : Prompt.Agent
   system : String
   env : Tools.Env
+  spend : Option Budget.Spend
 
 /-- The number of assistant messages in the log (the `scripted` model's
     position). -/
@@ -480,7 +485,7 @@ def assistantCount (entries : Array Entry) : Nat := (entries.filter Entry.isAssi
 
 /-- Summarize the oldest part of the context if the context is close to the
     model's window. -/
-def Session.compactIfNeeded (s : Session) (_r : Run) : IO Unit := do
+def Session.compactIfNeeded (s : Session) (r : Run) : IO Unit := do
   let es ← s.entries.get
   let m := (← s.info.get).model
   unless Compaction.needed es m.contextWindow m.maxTokens do return
@@ -490,6 +495,7 @@ def Session.compactIfNeeded (s : Session) (_r : Run) : IO Unit := do
     let text := Compaction.transcript es cut (m.contextWindow * 2)
     let reply ← Model.complete { m with maxTokens := min m.maxTokens 8192 } (← s.transport)
       Compaction.instructions #[] #[.user text] 0 s.cfg.modelTimeoutMs s.abort s.id (some "agent")
+      r.spend r.env.deadline
     s.updateMeta fun mt => { mt with usage := mt.usage + reply.usage }
     unless reply.calls.isEmpty && !reply.text.trimAscii.isEmpty &&
         reply.stop != "length" && reply.stop != "max_tokens" do
@@ -528,10 +534,12 @@ private def Session.drainQueue (s : Session) : IO Unit := do
     return c.queue
   for text in msgs do s.append (.user text (← nowMs))
 
-/-- The loop: one model call per unit of fuel. -/
-def Session.loop (s : Session) (r : Run) : Nat → IO Outcome
-  | 0 => pure .outOfFuel
-  | fuel + 1 => do
+/-- Run model steps until completion, cancellation or the selected limit. -/
+def Session.loop (s : Session) (r : Run) : IO Outcome := do
+  repeat
+    if ← Budget.expired r.env.deadline then return .timedOut
+    if let .steps limit := s.cfg.runLimit then
+      if (← s.steps.get) ≥ limit then return .outOfFuel limit
     if ← s.abort.get then return .aborted
     s.drainQueue
     s.compactIfNeeded r
@@ -543,22 +551,25 @@ def Session.loop (s : Session) (r : Run) : Nat → IO Outcome
       (", ".intercalate (tools.toList.map (·.name))) ++
       ". Only these named tools may execute; removed tools stay unavailable after refresh or agent changes.\n"
     let reply ← Model.complete m.model (← s.transport) system tools
-      (context es) (assistantCount es) s.cfg.modelTimeoutMs s.abort s.id
+      (context es) (assistantCount es) s.cfg.modelTimeoutMs s.abort s.id (spend := r.spend) (deadline := r.env.deadline)
     s.steps.modify (· + 1)
     s.append (.assistant reply m.model.name (← nowMs))
     s.updateMeta fun mt => { mt with usage := mt.usage + reply.usage }
     if reply.calls.isEmpty then
+      if ← Budget.expired r.env.deadline then return .timedOut
       if reply.stop == "length" || reply.stop == "max_tokens" then
         -- Cut off mid-answer: let it continue.
         s.append (.user "(your reply was cut off by the output limit; continue)" (← nowMs))
-        s.loop r fuel
       else if ← s.tryFinish then return .done
-      else s.loop r fuel
     else
       let mut results : Array ToolResult := #[]
       let mut asked := false
       for call in reply.calls do
-        if ← s.abort.get then
+        if ← Budget.expired r.env.deadline then
+          results := results.push {
+            id := call.id, name := call.name, content := "run deadline exceeded"
+            isError := true, nativeId := call.nativeId}
+        else if ← s.abort.get then
           results := results.push {
             id := call.id, name := call.name, content := "(aborted by the user)", isError := true
             nativeId := call.nativeId }
@@ -574,16 +585,18 @@ def Session.loop (s : Session) (r : Run) : Nat → IO Outcome
           if call.name == "ask_user" && !result.isError then asked := true
       s.append (.toolResults results (← nowMs))
       s.saveMeta
+      if ← Budget.expired r.env.deadline then return .timedOut
       if asked || (← s.info.get).question.isSome then return .awaitingAnswer
-      s.loop r fuel
 
 /-- Prepare and run to the end, recording how it ended. -/
 def Session.runToEnd (s : Session) : IO Unit := do
   s.steps.set 0
+  let deadline ← if s.cfg.runTimeoutMs == 0 then pure none else
+    pure (some ((← IO.monoMsNow) + s.cfg.runTimeoutMs))
   let outcome ← try
       let m ← s.info.get
       let some agent := Prompt.agent? m.agent | throw (IO.userError s!"unknown agent {m.agent}")
-      let env ← s.toolEnv
+      let env ← s.toolEnv deadline
       let cr ← s.creds.get
       let canPublish := match Workspace.backend m.source.repo cr.repo.isSome with
         | .git => m.source.repo.host == .local
@@ -595,8 +608,11 @@ def Session.runToEnd (s : Session) : IO Unit := do
       let system := Prompt.system agent penv (← Prompt.contextFiles env.root env.project) ++
         "\n# Automatic mode\nThe app asks you to work autonomously within the declared project/tool/effect ceilings: inspect, edit, check, build and publish approved code without asking at every step. If a real user decision or missing non-secret requirement prevents correct work, call ask_user and pause. Do not invent an answer, request credentials, or treat an answer as expanded authority. Report permission denials; never bypass them.\n"
       s.updateMeta ({ · with error := none })
-      s.loop { agent, system, env } s.cfg.maxSteps
-    catch e => pure (.failed (toString e))
+      let spend ← match s.cfg.runLimit with
+        | .usd pricing => pure (some { pricing, used := ← IO.mkRef 0 } : Option Budget.Spend)
+        | _ => pure none
+      s.loop { agent, system, env, spend }
+    catch e => if ← Budget.expired deadline then pure .timedOut else pure (.failed (toString e))
   match outcome with
   | .done => pure ()
   | .awaitingAnswer =>
@@ -605,7 +621,10 @@ def Session.runToEnd (s : Session) : IO Unit := do
       s.finish "aborted" "the user cancelled the pending question"
     else s.control.atomically (m := IO) (modify fun c => {c with running := false})
   | .aborted => s.finish "aborted" "the run was aborted"
-  | .outOfFuel => s.finish "out_of_fuel" s!"the run used its {s.cfg.maxSteps} steps without finishing"
+  | .outOfFuel steps => s.finish "out_of_fuel" s!"the run used its {steps} steps without finishing"
+  | .timedOut =>
+    s.updateMeta fun m => {m with question := none}
+    s.finish "run_timeout" s!"the run reached its {s.cfg.runTimeoutMs / 1000}-second deadline"
   | .failed msg => s.finish "error" msg
 
 /-- A user message: starts a run, or joins the running one's queue. Returns

@@ -55,6 +55,25 @@ private def fixture (work : System.FilePath) : Application := fun req send => re
       return jsonResponse status401 (obj [("error", "rejected fixture-declined-key")])
     return jsonResponse status200 (obj [("choices", .arr #[obj [
       ("message", obj [("role", "assistant"), ("content", "Fixture reply.")]), ("finish_reason", "stop")]])])
+  | ["v1", "responses", "input_tokens"], .standard .POST =>
+    expect (auth == some "Bearer budget-fixture-key") "wrong budget credential"
+    let body ← readJson req
+    expect ((body.getObjVal? "max_output_tokens").isOk == false) "unexpected completion field in token count"
+    append (work / "budget-counts.jsonl") body
+    return jsonResponse status200 (obj [("input_tokens", toJson (10 : Nat))])
+  | ["v1", "responses"], .standard .POST =>
+    expect (auth == some "Bearer budget-fixture-key") "wrong budget credential"
+    let body ← readJson req
+    append (work / "budget-responses.jsonl") body
+    if (body.getObjValAs? String "model").toOption == some "budget-retry-fixture" then
+      return jsonResponse status503 (obj [("error", "fixture failed after dispatch")])
+    let items := (body.getObjValAs? (Array Json) "input").toOption.getD #[]
+    let output := if items.any (fun item => (item.getObjValAs? String "type").toOption == some "function_call_output") then
+      obj [("type", "message"), ("content", .arr #[obj [("type", "output_text"), ("text", "Budget reply.")]])]
+    else obj [("type", "function_call"), ("call_id", "budget-read"), ("name", "read"),
+      ("arguments", "{\"path\":\"Demo.lean\"}")]
+    return jsonResponse status200 (obj [("status", "completed"), ("output", .arr #[output]),
+      ("usage", obj [("input_tokens", toJson (10 : Nat)), ("output_tokens", toJson (3 : Nat))])])
   | _, _ => return jsonResponse status404 (obj [("error", "missing fixture route")])) send
 
 /-- Serve the external dependencies used by the settings integration. -/

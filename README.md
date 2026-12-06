@@ -14,7 +14,7 @@
   <a href="https://github.com/typednotes/lode/pkgs/container/lode"><img src="https://img.shields.io/badge/ghcr.io-typednotes%2Flode-blue?logo=docker" alt="Docker image"></a>
   <a href="https://github.com/typednotes/lode/tags"><img src="https://img.shields.io/github/v/tag/typednotes/lode?label=version&sort=semver" alt="Version"></a>
   <a href="https://lean-lang.org/"><img src="https://img.shields.io/badge/Lean-v4.36.0-blue" alt="Lean v4.36.0"></a>
-   <a href="https://github.com/typednotes/linen/commit/83f8df26d9f6c85fde89f58e28b3ce9f86ae7768"><img src="https://img.shields.io/badge/built%20on-linen%20v5.1.0-c9b896" alt="Built on Linen 5.1.0"></a>
+   <a href="https://github.com/typednotes/linen/commit/15bbf04869775d0830242b5a6f321ff5e39d4386"><img src="https://img.shields.io/badge/built%20on-linen%20v5.2.0-c9b896" alt="Built on Linen 5.2.0"></a>
    <a href="https://github.com/typednotes/liaison"><img src="https://img.shields.io/badge/speaks-liaison%20v0.6.0-0e6b6f" alt="Speaks liaison v0.6.0"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue.svg" alt="License: Apache 2.0"></a>
 </p>
@@ -109,8 +109,8 @@ native stdio command. [Architecture](docs/architecture/lode.md),
 - **Steerable** — a message sent while the agent works reaches it between two
   steps; runs can be aborted, followed by long-polling, and resumed after a
   restart.
-- **Bounded** — the loop is total (structural in its fuel: at most
-  `LODE_MAX_STEPS` model calls per run); tool arguments are parsed into typed
+- **Run limits** — a one-hour deadline by default, with an optional step cap or
+  USD token budget for direct Responses. Tool arguments are parsed into typed
   values before anything runs; named file-tool paths are scoped to the checkout
   (linen's `FileSystem` capability, symbolic links resolved); lode's own secrets are
   scrubbed from what the model runs.
@@ -390,7 +390,7 @@ One JSON object per entry, each with `index`, `type` and `time` (Unix ms):
 `user` (`text`), `assistant` (`text`, `calls`: `[{id, name, arguments}]`,
 `usage`, `stop`, `model`), `tool_results` (`results`: `[{id, name, content,
 isError}]`), `compaction` (`summary`, `firstKept`), `event` (`kind`:
-`run_started`, `run_finished`, `aborted`, `error`, `out_of_fuel`,
+`run_started`, `run_finished`, `aborted`, `error`, `out_of_fuel`, `run_timeout`,
 `interrupted`; `detail`).
 
 ## Configuration
@@ -411,10 +411,13 @@ the session request. See the [settings example](docs/architecture/lode.md#operat
 | `model.maxTokens`, `model.contextWindow` | `LODE_MODEL_MAX_TOKENS`, `LODE_MODEL_CONTEXT_WINDOW` | 8192 / 200000 (Anthropic) or 128000 (other protocols) |
 | `secrets.baseUrl`, `secrets.modelKeyPath` | `LODE_SECRETS_URL`, `LODE_SECRETS_MODEL_KEY_PATH` | — |
 | `modelOAuth` | — | Optional issuer registration. See [browser OAuth](docs/architecture/lode.md#browser-oauth) |
-| `maxSteps` | `LODE_MAX_STEPS` | 200 model calls per run |
+| `runTimeout` | `LODE_RUN_TIMEOUT` | 3600 seconds per run, or `0` to disable the deadline |
+| `maxSteps` | `LODE_MAX_STEPS` | Optional model step limit, defaults to `unlimited` |
+| `maxUsd` | `LODE_MAX_USD` | Optional per-run USD budget for direct Responses API token charges |
+| `inputUsdPerMillion`, `outputUsdPerMillion` | `LODE_INPUT_USD_PER_MILLION`, `LODE_OUTPUT_USD_PER_MILLION` | Upper USD token rates required in USD mode |
 | `modelTimeout`, `gitTimeout`, `checkTimeout` | `LODE_MODEL_TIMEOUT`, `LODE_GIT_TIMEOUT`, `LODE_CHECK_TIMEOUT` | 600 / 600 / 1800 seconds |
 | `packageCache` | `LODE_PACKAGE_CACHE` | — |
-| `linenRev`, `toolchain` | `LODE_LINEN_REV`, `LODE_TOOLCHAIN` | `83f8df26d9f6c85fde89f58e28b3ce9f86ae7768` / `leanprover/lean4:v4.36.0` for new projects |
+| `linenRev`, `toolchain` | `LODE_LINEN_REV`, `LODE_TOOLCHAIN` | `15bbf04869775d0830242b5a6f321ff5e39d4386` / `leanprover/lean4:v4.36.0` for new projects |
 | `allowLocal` | `LODE_ALLOW_LOCAL` (`1` or `0`) | HTTP off, native stdio on |
 
 Supply `LODE_TOKEN`, `LODE_LUN_TOKEN`, `LODE_MODEL_API_KEY`,
@@ -444,7 +447,7 @@ the image job checks out the verified SHA and uses `packages: write` to build
 and publish, without repeating the full CI suite on tags.
 
 The image carries the Lean toolchain and Linen
-(`LINEN_REF` uses the pinned Linen 5.1.0 release commit) pre-built in the package
+(`LINEN_REF` uses the pinned Linen 5.2.0 release commit) pre-built in the package
 cache, so a workspace locked to that revision does not rebuild linen.
 
 The Lode `0.4.2` release set used Lun `0.3.0`, Liaison `0.6.0` and

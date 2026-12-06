@@ -37,6 +37,7 @@ for command in '--help' 'run --help'; do
   read -ra args <<<"$command"
   call_lode 0 "${args[@]}"
   grep -q stdin stdout
+  grep -q 'LODE_RUN_TIMEOUT defaults to 3600' stdout
   [[ ! -s stderr ]]
 done
 call_lode 2 unknown
@@ -85,6 +86,12 @@ status 1 env LODE_MAX_STEPS=1 "$built_lode" run --config fuel.json <task
 grep -q out_of_fuel stderr
 call_lode 0 run --resume "$(sid)" <task
 cmp stdout <(printf 'Recovered after fuel.\n')
+status 0 env LODE_MAX_STEPS=unlimited "$built_lode" run --config fuel.json <task
+cmp stdout <(printf 'Recovered after fuel.\n')
+config timed '[{calls:[{name:"bash",arguments:{command:"sleep 5; touch past-deadline"}}]},{text:"Unexpected completion."}]'
+status 1 env LODE_RUN_TIMEOUT=1 "$built_lode" run --config timed.json <task
+grep -q run_timeout stderr
+[[ ! -e "$work/state/sessions/$(sid)/checkout/past-deadline" ]]
 config no-key '[]' '{"model":{"api":"openai","name":"fixture","baseUrl":"https://example.com/v1"}}'
 call_lode 1 run --config no-key.json <task
 grep -q 'no model credentials' stderr
@@ -92,4 +99,4 @@ jq '.source.branch = "missing"' full.json >bad.json
 call_lode 1 run --config bad.json <task
 config message '[]' '{"message":"not from stdin"}'
 call_lode 1 run --config message.json <task
-printf 'PASS: CLI streams, UTF-8 input, Git publication, policy and persisted resume\n'
+printf 'PASS: CLI streams, UTF-8 input, Git publication, policy, run limits and persisted resume\n'

@@ -25,8 +25,9 @@ session request.
 
 ```toml
 toolchain = "leanprover/lean4:v4.36.0"
-linenRev = "83f8df26d9f6c85fde89f58e28b3ce9f86ae7768"
+linenRev = "15bbf04869775d0830242b5a6f321ff5e39d4386"
 port = 8080
+runTimeout = 3600
 
 [model]
 provider = "scaleway"
@@ -42,6 +43,11 @@ complete field list and environment overrides are in the README. The
 toolchain and Linen settings guide new source generation. An existing
 project continues to compile with its own `lean-toolchain` and package lock.
 [`Lode/Settings.lean`](../../Lode/Settings.lean), [configuration](../../README.md#configuration).
+
+The session loop uses a monotonic deadline for each run. It passes the
+remaining time to model requests and local build tools. A USD-limited run
+shares one token budget across model steps and context compactions. A resumed
+run starts with fresh limits. [Run limits](../user-guide.md#h-put-a-bound-on-work).
 
 ## Models and credentials
 

@@ -18,6 +18,9 @@ here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/.." && pwd)"
 lun_dir="$(cd "${1:-$root/../lun}" && pwd)"
 linen="$(cd "${2:-$root/../linen}" && pwd)"
+if [[ "${LODE_TEST_COMPILER_FIXTURE:-}" != 1 && -f "$lun_dir/test/cell_compiler.py" ]]; then
+  exec env LODE_TEST_COMPILER_FIXTURE=1 python3 "$lun_dir/test/cell_compiler.py" -- bash "$0" "$lun_dir" "$linen"
+fi
 (cd "$root" && lake build lode-test-fixture >/dev/null)
 free_port() { "$root/.lake/build/bin/lode-test-fixture" port; }
 port="$(free_port)"; lun_port="$(free_port)"

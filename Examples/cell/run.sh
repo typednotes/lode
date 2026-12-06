@@ -14,6 +14,9 @@ Describe a computation on stdin. Lode uses OpenAI to generate, build and publish
 On a terminal, enter the specification and press Ctrl-D when finished.
 Uses OPENAI_API_KEY and optional LODE_MODEL_NAME from $root/.env.
 The default model is $model.
+LODE_RUN_TIMEOUT sets the elapsed-time limit in seconds (default 3600, 0 disables it).
+LODE_MAX_STEPS adds a step cap. Use unlimited to select no step cap.
+LODE_MAX_USD selects a USD limit with the configured input and output token rates.
 
   --output NEW_DIR  Save the run here (default: output/cell.XXXXXX)
   -h, --help        Show this help
@@ -71,17 +74,24 @@ mkdir -p "$work/cache/linen"
 ln -s "$linen" "$work/cache/linen/$linen_rev"
 
 (
-  for name in "${!LODE_@}"; do unset "$name"; done
+  for name in "${!LODE_@}"; do
+    case "$name" in
+      LODE_RUN_TIMEOUT|LODE_MAX_STEPS|LODE_MAX_USD|LODE_INPUT_USD_PER_MILLION|LODE_OUTPUT_USD_PER_MILLION|LODE_MODEL_MAX_TOKENS|LODE_SETTINGS) ;;
+      *) unset "$name" ;;
+    esac
+  done
   LODE_WORKDIR="$work/state" LODE_MODEL_API=responses LODE_MODEL_NAME="$model" \
   LODE_MODEL_BASE_URL=https://api.openai.com/v1 LODE_MODEL_API_KEY="$model_key" \
   LODE_TOOLCHAIN="$(cat "$root/lean-toolchain")" LODE_LINEN_REV="$linen_rev" \
-  LODE_PACKAGE_CACHE="$work/cache" LODE_MAX_STEPS=20 LODE_CHECK_TIMEOUT=120 \
+  LODE_PACKAGE_CACHE="$work/cache" LODE_CHECK_TIMEOUT=120 \
   "$lode" run --config "$work/session.json" < "$seed/task.md"
 )
 
 checkout=("$work"/state/sessions/*/checkout)
+worker="${checkout[0]}/.lake/build/bin/cell-worker"
 if [[ "$(git -C "$repo" rev-parse main)" == "$(git -C "$seed" rev-parse main)" ]] ||
-   [[ ! -x "${checkout[0]}/.lake/build/bin/cell-worker" ]]; then
+   [[ ! -x "$worker" ]]; then
   printf 'The run did not publish and build the requested cell. See %s/state.\n' "$work" >&2
   exit 1
 fi
+printf 'Run the compiled worker with JSON-RPC on stdin using this command.\n  %q\n' "$worker" >&2

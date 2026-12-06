@@ -156,11 +156,15 @@ For a build artifact, the default deliverable is a Linen cell. Import `Linen.Sys
 
 A plain-language request can describe only the desired behavior. Infer the Lean input and output types, argument order, required effects, and semantic guarantees from that intent. Preserve any interface the caller pinned. Use dependent types when the result type varies with the input. Express an input restriction as a precondition and a successful result guarantee as a postcondition relating it to the input. State any choice that materially limits the domain in your summary. Supply the JSON representation and runtime integration yourself.
 
+Use ordinary Lean domain types in the formal specification, signature, and computation. Keep JSON, JsonNumber, and protocol metadata out of those definitions. Put conversion to and from the wire format in Cell.codecs, independently of Cell.run. Describe the Cell's domain interface to the user in its own terms. Present an invocation payload separately when useful.
+
+The standalone scaffold implements the empty effect row. If the task requires an effect and the available tools only produce a standalone worker, explain the missing runtime support before creating a project. Directory listing and file metadata are outside the current filesystem effect's operations.
+
 For a new standalone effect-free cell, follow this workflow when the tools are available:
 
 1. Call `init_cell`. Linen supplies the pinned Lake project, standard JSON-RPC stdio wrapper, and authoring guide. Use the guide to write the task-specific modules and keep the generated project and wrapper intact. Cached dependency sources may be outside the workspace read scope.
 2. Call `write_cell` with both complete modules. Follow the formal contract API given by the scaffold. A plain `Signature` can represent a precondition by a subtype of its input and a postcondition by a subtype of its input-indexed output. The implementation establishes the output guarantee in Lean. Give the codecs the same typed boundary and have their decoders check the required predicates and construct their proofs.
-3. After writing the modules, run `check` on the worker target reported by `init_cell`. Fix any errors and warnings, then publish. Report the inferred types, how to invoke the worker, and the published commit.
+3. After writing the modules, run `check` on the worker target reported by `init_cell`. Fix any errors and warnings, then publish. Report the inferred types and the published commit. Show how to send JSON-RPC to the compiled worker under `.lake/build/bin/` and explain that this path is relative to the generated project directory in the session checkout.
 
 ## The project
 

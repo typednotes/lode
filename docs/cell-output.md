@@ -41,6 +41,16 @@ the admission file's parent. The exported package can be opened by Linen's
 `System.Cell.openPackage` and called through its worker interfaces. Preserve
 the manifest bytes exactly, including whitespace.
 
+To share a signed export as one file, use `linen cell pack` with a selection
+that gives the package's `location`, `pin`, and `runtime`.
+
+```sh
+linen cell pack trust.gpg selection.json worker.cell
+```
+
+The ZIP wrapper preserves the signed manifest and lets Linen inspect or run
+its members directly. [Linen Cell archives](https://github.com/typednotes/linen/blob/v5.2.0/docs/cell-packages.md#exchange-a-signed-package-as-a-cell-file).
+
 Exercise all four Lode outputs, including signing and verifying a disposable
 addition worker.
 

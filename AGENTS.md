@@ -15,7 +15,7 @@ git repository and writes the Lean projects `lun` builds and serves
 packages, executables, Git coordinates and source archives. Lode is the writer
 and Lun is the runner. See `README.md` for the API and the design.
 
-The development branch uses **Linen 5.1.0** for its cell API, image cache,
+The development branch uses **Linen 5.2.0** for its cell API, image cache,
 and new-project defaults. The **Lode 0.4.2 / Lun 0.3.0 / Typednotes 0.7.2 /
 Linen 1.10.0 / Liaison 0.6.0** release set is documented in `README.md` and
 `docs/release-0.4.2.md`. Publishing local release tags and deploying remain
@@ -329,6 +329,9 @@ These project rules take precedence over the Permissions section above.
   or verify input witnesses before execution, and require successful results to
   carry their proofs. Check the contract, implementation, and adapters with the
   pinned Lean 4 toolchain.
+- Use ordinary Lean domain types in specifications, signatures, and core
+  implementations. Keep JSON and protocol types in the wire adapters. Present
+  the domain interface to the user independently of its transport.
 
 ### Layout
 
@@ -397,8 +400,8 @@ IO modules:
   Also `seedCache` (linen from the package cache; the locked revision read with
   Lake's own `Lake.Manifest.parse`).
 - `Lode/Session.lean` — sessions (persisted metadata, append-only log,
-  credentials in memory), runs (`send`: start or steer; `loop`: structural
-  in fuel; `tryFinish`/`finish`: atomic with the queue; abort), the tools'
+  credentials in memory), runs (`send`: start or steer; `loop`: checks the run
+  limit at each step; `tryFinish`/`finish`: atomic with the queue; abort), the tools'
   `Env` (publish, lun), the registry, and a policy mutex that serializes actual
   tool execution with monotonic narrowing. Metadata preserves the launch ceiling;
   credentials remain in memory and are re-read for model calls/compaction.
@@ -425,8 +428,7 @@ and paid-provider conformance.
 ### Conventions
 
 - As in linen and lun: no `sorry`; document definitions; `── … ──` section
-  banners. No `partial def`: the agent loop is structural in its fuel, other
-  loops are `repeat` polling or structural recursion.
+  banners. No `partial def`: loops use `repeat` or structural recursion.
 - Everything that interprets untrusted input — requests, the model's tool
   arguments, liaison's and the hosts' answers, lake's output — is pure and
   unit-tested.

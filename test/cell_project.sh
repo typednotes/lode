@@ -20,20 +20,22 @@ import Linen.System.Cell
 namespace Cell
 open Lean System.Cell
 
-/-- The worker takes two naturals and returns a natural without effects. -/
-abbrev signature : Signature := ⟨Nat × Nat, fun _ => Nat, []⟩
+/-- The worker returns the sum of its inputs without effects. -/
+abbrev spec : Contract where
+  shape := ⟨Nat × Nat, fun _ => Nat, []⟩
+  Ensures input result := result = input.1 + input.2
+
+abbrev signature := spec.signature
 
 /-- Ordered JSON arguments are adapted to the typed pair. -/
 def codecs : IO (Codecs signature) := do
   let digest ← Digest.ofBytes "cell scaffold test".toUTF8
-  return {
-    contract := ⟨digest⟩, id := ⟨digest⟩
-    encodeInput := fun (left, right) => [toJson left, toJson right]
-    decodeInput := fun
-      | [left, right] => return (← fromJson? left, ← fromJson? right)
-      | _ => .error "expected two naturals"
-    encodeOutput := fun _ => toJson
-    decodeOutput := fun _ => fromJson? }
+  let arguments := ((ArgumentCodec.one Nat).pair (.one Nat)).refine fun _ => .ok ⟨True.intro⟩
+  return Codecs.withArguments ⟨digest⟩ ⟨digest⟩ arguments (fun _ result => toJson result.val)
+    fun input json => do
+      let total ← fromJson? (α := Nat) json
+      if correct : total = input.val.1 + input.val.2 then return ⟨total, correct⟩
+      else throw "incorrect sum"
 
 end Cell
 LEAN
@@ -44,10 +46,10 @@ namespace Cell
 open Control.Monad.Effect
 
 /-- Add both natural numbers. -/
-def run : signature.Run := fun (left, right) => pure (left + right)
+def run : signature.Run := fun input => pure ⟨input.val.1 + input.val.2, rfl⟩
 
 /-- Running the cell agrees with natural-number addition. -/
-theorem run_spec (left right : Nat) : (run (left, right)).run = left + right := rfl
+theorem run_spec (left right : Nat) : (run ⟨(left, right), True.intro⟩).run.val = left + right := rfl
 
 end Cell
 LEAN

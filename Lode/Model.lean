@@ -21,6 +21,7 @@
   request.
 -/
 import Lean.Data.Json
+import Lode.Budget
 import Lode.Message
 import Lode.Liaison
 import Lode.Http
@@ -887,7 +888,7 @@ private def sleepUnlessAborted (ms : Nat) (abort : IO.Ref Bool) : IO Bool := do
 /-- Retry a completion attempt without knowing how it was sent or decoded.
     `remaining` counts retries after this attempt. -/
 private def completeWithRetry (attempt : IO (Except Failure Reply)) (abort : IO.Ref Bool)
-    (number : Nat) (remaining : Nat) : IO Reply := do
+    (deadline : Option Nat) (number : Nat) (remaining : Nat) : IO Reply := do
   match ← attempt with
   | .ok reply => return reply
   | .error failure =>
@@ -895,9 +896,9 @@ private def completeWithRetry (attempt : IO (Except Failure Reply)) (abort : IO.
     | 0 => throw (IO.userError failure.message)
     | retries + 1 =>
       unless failure.retry do throw (IO.userError failure.message)
-      let delay ← Network.HTTP.Client.delayFor retryPolicy number failure.retryAfterMs
+      let delay ← Budget.capTimeout deadline (← Network.HTTP.Client.delayFor retryPolicy number failure.retryAfterMs)
       if ← sleepUnlessAborted delay abort then throw (IO.userError "aborted")
-      completeWithRetry attempt abort (number + 1) retries
+      completeWithRetry attempt abort deadline (number + 1) retries
 
 /-- Retired or never-authorized tool exchanges cannot be replayed under a new
     broker allowlist. Recover after the last such complete exchange, retaining
@@ -920,12 +921,52 @@ def boundedHistory (tools : Array ToolSpec) (msgs : Array Message) : Array Messa
     | .user text => some text | _ => none).getD "Continue the current notebook task."
   return #[.user ("Earlier local tool exchanges were denied or retired by the current permission bounds and have been removed from replay. Continue within the current tools. Last user task: " ++ task)] ++ msgs.extract cut msgs.size
 
+private def budgetedResponse (cfg : Config) (t : Transport) (body : Json) (spend : Budget.Spend)
+    (context : Liaison.NativeContext) (timeoutMs : Nat) (abort : IO.Ref Bool) (deadline : Option Nat) : IO Reply := do
+  let .direct key := t | throw (IO.userError "a USD limit requires a direct Responses API model")
+  unless cfg.api == .responses do throw (IO.userError "a USD limit requires a direct Responses API model")
+  if ← abort.get then throw (IO.userError "aborted")
+  let fields ← IO.ofExcept (body.getObj?.mapError IO.userError)
+  let countBody := Json.mkObj (fields.toList.filter fun (name, _) =>
+    ["model", "instructions", "input", "tools"].contains name)
+  let counted ← try
+    Http.request .POST (cfg.directUrl ++ "/input_tokens")
+      [("content-type", "application/json"), ("authorization", s!"Bearer {key}")]
+      (some countBody.compress) (← Budget.capTimeout deadline timeoutMs)
+  catch e => throw (IO.userError (t.redact (toString e)))
+  unless Http.status counted == 200 do
+    throw (IO.userError s!"USD budget could not count input tokens (HTTP {Http.status counted})")
+  let count := Json.parse (Http.text counted) >>= (·.getObjValAs? Nat "input_tokens")
+  let input ← IO.ofExcept (count.mapError fun _ => IO.userError "USD budget received no input token count")
+  let used ← spend.used.get
+  let reserve := spend.pricing.quote input cfg.maxTokens
+  unless used + reserve ≤ spend.pricing.limit do
+    throw (IO.userError s!"model budget exhausted: {used} microdollars used, {reserve} required for the next call, limit {spend.pricing.limit}")
+  if ← abort.get then throw (IO.userError "aborted")
+  spend.used.set (used + reserve)
+  -- A failed attempt can still be billed. Stop immediately instead of retrying it.
+  let response ← t.request cfg body context (← Budget.capTimeout deadline timeoutMs)
+  let upstream ← IO.ofExcept (response.mapError (IO.userError ∘ Failure.message))
+  let reply ← IO.ofExcept ((upstream.decode cfg t.redact).mapError (IO.userError ∘ Failure.message))
+  let usage : Except String (Nat × Nat) := do
+    let response ← Json.parse upstream.body
+    let usage ← response.getObjVal? "usage"
+    pure (← usage.getObjValAs? Nat "input_tokens", ← usage.getObjValAs? Nat "output_tokens")
+  let (actualInput, actualOutput) ← IO.ofExcept
+    (usage.mapError fun _ => IO.userError "USD budget received no complete token usage; stopping the run")
+  spend.used.set (used + spend.pricing.quote actualInput actualOutput)
+  unless actualInput ≤ input && actualOutput ≤ cfg.maxTokens do
+    throw (IO.userError "the model reported token usage above the USD reservation; stopping the run")
+  return reply
+
 /-- Ask the model for its next message, using only currently authorized tool
-    replay. Retry transient failures with the existing bounded retry policy. -/
+    replay. USD-limited calls reserve token costs and send a single attempt. -/
 def complete (cfg : Config) (t : Transport) (system : String) (tools : Array ToolSpec)
     (msgs : Array Message) (step : Nat) (timeoutMs : Nat) (abort : IO.Ref Bool)
-    (sessionId : String := "direct-development") (initiator : Option String := none) : IO Reply := do
+    (sessionId : String := "direct-development") (initiator : Option String := none)
+    (spend : Option Budget.Spend := none) (deadline : Option Nat := none) : IO Reply := do
   if cfg.api == .scripted then
+    unless spend.isNone do throw (IO.userError "a USD limit requires a direct Responses API model")
     return (cfg.script[step]?).getD { text := "(the script is exhausted)", calls := #[], stop := "end_turn" }
   let actualInitiator := initiator.getD (match msgs[msgs.size - 1]? with | some (.user _) => "user" | _ => "agent")
   let msgs := boundedHistory tools msgs
@@ -938,9 +979,10 @@ def complete (cfg : Config) (t : Transport) (system : String) (tools : Array Too
   let context : Liaison.NativeContext :=
     { sessionId := sessionId
       initiator := actualInitiator }
+  if let some spend := spend then return ← budgetedResponse cfg t body spend context timeoutMs abort deadline
   let attempt := do
-    let response ← t.request cfg body context timeoutMs
+    let response ← t.request cfg body context (← Budget.capTimeout deadline timeoutMs)
     return response.bind fun r => r.decode cfg t.redact
-  completeWithRetry attempt abort 1 (retryPolicy.maxAttempts - 1)
+  completeWithRetry attempt abort deadline 1 (retryPolicy.maxAttempts - 1)
 
 end Lode.Model

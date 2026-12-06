@@ -79,6 +79,27 @@ jq -e '.auth == "Bearer stdio-secret-key" and any(.body.messages[]; .content == 
 default_sessions=("$work"/home/.local/state/lode/sessions/*/session.json)
 [[ -f "${default_sessions[0]}" ]]
 
+# A USD budget reserves the input count and configured output cap before sending.
+budget_call() {
+  printf 'Read Demo.lean.\n' | without_lode_env env LODE_WORKDIR="$work/budget-state" \
+    LODE_MODEL_API=responses LODE_MODEL_NAME="$2" LODE_MODEL_BASE_URL="$model" \
+    LODE_MODEL_API_KEY=budget-fixture-key LODE_MODEL_MAX_TOKENS=256 \
+    LODE_MAX_USD="$1" LODE_INPUT_USD_PER_MILLION=1 LODE_OUTPUT_USD_PER_MILLION=1 \
+    "$built_lode" run --repo repo.git --agent plan >budget.out 2>budget.err
+}
+expect_failure budget_call 0.000265 budget-fixture
+grep -q 'model budget exhausted' budget.err
+[[ -s budget-counts.jsonl && ! -e budget-responses.jsonl ]]
+expect_failure budget_call 0.000266 budget-fixture
+grep -q 'model budget exhausted' budget.err
+[[ $(wc -l < budget-responses.jsonl | tr -d '[:space:]') == 1 ]]
+budget_call 0.000279 budget-fixture
+cmp budget.out <(printf 'Budget reply.\n')
+[[ $(wc -l < budget-responses.jsonl | tr -d '[:space:]') == 3 ]]
+expect_failure budget_call 0.01 budget-retry-fixture
+grep -q 'model API answered 503' budget.err
+[[ $(wc -l < budget-responses.jsonl | tr -d '[:space:]') == 4 ]]
+
 export LODE_PORT=$port LODE_SETTINGS="$work/invalid-fallback.toml" LODE_OAUTH_CLIENT_SECRET=fixture-client-secret
 jq -n --arg workdir "$state" --arg model "$model" --arg upstream "$upstream" \
   --arg callback "$base$callback" '{
@@ -186,4 +207,4 @@ start
 api GET "$endpoint" 200 | jq -e '.modelOAuthConnected == false' >/dev/null
 finished
 last_auth fixture-vault-rotation
-printf 'PASS: settings, Secrets, key handoff, OAuth and compiled tool policy\n'
+printf 'PASS: settings, USD reservations, Secrets, key handoff, OAuth and compiled tool policy\n'

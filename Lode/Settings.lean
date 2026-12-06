@@ -44,7 +44,11 @@ structure File where
   lunUrl : Option String := none
   lunBuildTimeout : Option Nat := none
   lunCallTimeout : Option Nat := none
-  maxSteps : Option Nat := none
+  maxSteps : Option Json := none
+  maxUsd : Option String := none
+  inputUsdPerMillion : Option String := none
+  outputUsdPerMillion : Option String := none
+  runTimeout : Option Nat := none
   modelTimeout : Option Nat := none
   gitTimeout : Option Nat := none
   checkTimeout : Option Nat := none
@@ -64,7 +68,8 @@ private def fields (label : String) (allowed : List String) (json : Json) : Exce
 /-- Decode the shared settings schema. Reject misspellings and credential fields. -/
 def parse (json : Json) : Except String File := do
   fields "settings" ["port", "workdir", "allowLocal", "liaisonUrl", "lunUrl", "lunBuildTimeout",
-    "lunCallTimeout", "maxSteps", "modelTimeout", "gitTimeout", "checkTimeout", "packageCache",
+    "lunCallTimeout", "maxSteps", "maxUsd", "inputUsdPerMillion", "outputUsdPerMillion",
+    "runTimeout", "modelTimeout", "gitTimeout", "checkTimeout", "packageCache",
     "linenRev", "toolchain", "model", "secrets", "modelOAuth"] json
   if let .ok model := json.getObjVal? "model" then
     unless model == .null do
@@ -73,7 +78,10 @@ def parse (json : Json) : Except String File := do
     unless secrets == .null do fields "settings.secrets" ["baseUrl", "modelKeyPath"] secrets
   if let .ok oauth := json.getObjVal? "modelOAuth" then
     unless oauth == .null do fields "settings.modelOAuth" ["authorizationUrl", "tokenUrl", "redirectUri", "clientId", "scope"] oauth
-  (fromJson? json).mapError (fun _ => "settings contain a value of the wrong type")
+  let file ← (fromJson? (α := File) json).mapError (fun _ => "settings contain a value of the wrong type")
+  let _ ← file.maxSteps.mapM Budget.parseSteps
+  unless file.maxSteps.isNone || file.maxUsd.isNone do throw "choose either maxSteps or maxUsd"
+  return file
 
 private def tomlScalar : Lake.Toml.Value → Except String Json
   | .string _ text => pure (.str text)
@@ -117,6 +125,28 @@ private def number (name : String) (file : Option Nat) : IO (Option Nat) := do
 
 private def seconds (name : String) (file : Option Nat) (fallbackMs : Nat) : IO Nat := do
   return ((← number name file).map (· * 1000)).getD fallbackMs
+
+private def decimal (name value : String) : IO Nat :=
+  IO.ofExcept ((Budget.parseUsd value).mapError fun error => IO.userError s!"{name}: {error}")
+
+private def runLimit (file : File) (fallback : Budget.Limit) : IO Budget.Limit := do
+  let steps ← env? "LODE_MAX_STEPS"
+  let usd ← env? "LODE_MAX_USD"
+  unless steps.isNone || usd.isNone do throw (IO.userError "choose either LODE_MAX_STEPS or LODE_MAX_USD")
+  if let some steps := steps then
+    return ← IO.ofExcept ((Budget.parseSteps (.str steps)).mapError IO.userError)
+  if let some usd := usd <|> file.maxUsd then
+    let some input ← text "LODE_INPUT_USD_PER_MILLION" file.inputUsdPerMillion
+      | throw (IO.userError "a USD limit requires LODE_INPUT_USD_PER_MILLION")
+    let some output ← text "LODE_OUTPUT_USD_PER_MILLION" file.outputUsdPerMillion
+      | throw (IO.userError "a USD limit requires LODE_OUTPUT_USD_PER_MILLION")
+    let inputRate ← decimal "LODE_INPUT_USD_PER_MILLION" input
+    let outputRate ← decimal "LODE_OUTPUT_USD_PER_MILLION" output
+    unless inputRate > 0 && outputRate > 0 do throw (IO.userError "USD token rates must be positive")
+    return .usd { limit := ← decimal "LODE_MAX_USD" usd, inputRate, outputRate }
+  if let some configured := file.maxSteps then
+    return ← IO.ofExcept ((Budget.parseSteps configured).mapError IO.userError)
+  return fallback
 
 private def localMode (settings : File) : IO Bool := do
   match ← env? "LODE_ALLOW_LOCAL" with
@@ -198,7 +228,8 @@ def runtime (file : File) (cli : Bool := false) : IO Config := do
     defaultModel
     modelApiKey
     modelKeySecret := ← secret allowLocal file.secrets defaultModel
-    maxSteps := (← number "LODE_MAX_STEPS" file.maxSteps).getD cfg.maxSteps
+    runLimit := ← runLimit file cfg.runLimit
+    runTimeoutMs := ← seconds "LODE_RUN_TIMEOUT" file.runTimeout cfg.runTimeoutMs
     modelTimeoutMs := ← seconds "LODE_MODEL_TIMEOUT" file.modelTimeout cfg.modelTimeoutMs
     gitTimeoutMs := ← seconds "LODE_GIT_TIMEOUT" file.gitTimeout cfg.gitTimeoutMs
     checkTimeoutMs := ← seconds "LODE_CHECK_TIMEOUT" file.checkTimeout cfg.checkTimeoutMs

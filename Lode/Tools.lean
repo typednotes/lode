@@ -447,6 +447,7 @@ structure Env where
   project : List String
   abort : IO.Ref Bool
   checkTimeoutMs : Nat
+  deadline : Option Nat := none
   cellProject : Except String Project.Config := .error "cell scaffolding is not configured"
   todos : IO.Ref (Array Todo)
   /-- Make the package cache available to the project before a build. -/
@@ -558,8 +559,9 @@ private def writeCell (env : Env) (sources : Project.Sources) : IO (String × Bo
   writeCellFiles env files
   return (s!"Wrote {", ".intercalate (files.toList.map (·.path))}.", false)
 
-private def git (env : Env) (args : Array String) : IO System.Process.Result :=
-  System.Process.run "git" args 60000 (cwd := env.root) (env := Process.hermeticGit) (abort := env.abort)
+private def git (env : Env) (args : Array String) : IO System.Process.Result := do
+  System.Process.run "git" args (← Budget.capTimeout env.deadline 60000)
+    (cwd := env.root) (env := Process.hermeticGit) (abort := env.abort)
 
 private def pathspec (comps : List String) : String :=
   if comps.isEmpty then "." else "/".intercalate comps
@@ -571,7 +573,8 @@ private def withCut (text : String) (cut : Bool) (what : String) : String :=
     diagnostics. -/
 def check (env : Env) (targets : Array String) : IO (String × Bool) := do
   env.seed
-  let r ← System.Process.run "lake" (#["build"] ++ targets) env.checkTimeoutMs (cwd := env.projectDir)
+  let r ← System.Process.run "lake" (#["build"] ++ targets)
+    (← Budget.capTimeout env.deadline env.checkTimeoutMs) (cwd := env.projectDir)
     (env := Process.toolEnv) (abort := env.abort)
   let log := r.stdout ++ "\n" ++ r.stderr
   let diags := (System.LakeLog.parse log).filter (!·.isSummary)
@@ -653,7 +656,8 @@ private def runUnchecked (env : Env) : Args → IO (String × Bool)
       IO.FS.writeFile file text'
       return (s!"Replaced {n} occurrence{if n == 1 then "" else "s"} in {env.display comps}.", false)
   | .bash command timeoutSec => do
-    let r ← System.Process.run "bash" #["-c", command] (timeoutSec * 1000) (cwd := env.projectDir)
+    let timeoutMs ← Budget.capTimeout env.deadline (timeoutSec * 1000)
+    let r ← System.Process.run "bash" #["-c", command] timeoutMs (cwd := env.projectDir)
       (env := Process.toolEnv) (input := some "") (abort := env.abort)
     let out := (r.stdout ++ (if r.stderr.isEmpty then "" else
       (if r.stdout.isEmpty || r.stdout.endsWith "\n" then "" else "\n") ++ r.stderr)).trimAsciiEnd.toString
@@ -661,7 +665,10 @@ private def runUnchecked (env : Env) : Args → IO (String × Bool)
     let aborted ← env.abort.get
     let status := match r.exitCode with
       | some c => s!"exit code {c}"
-      | none => if aborted then "aborted" else s!"timed out after {timeoutSec} s"
+      | none =>
+        if aborted then "aborted"
+        else if timeoutMs == timeoutSec * 1000 then s!"timed out after {timeoutSec} s"
+        else s!"timed out after {timeoutMs} ms"
     let body := if tail.isEmpty then "(no output)" else withCut tail cut "earlier output"
     return (s!"{status}\n{body}", !r.ok)
   | .todo items => do
@@ -673,9 +680,11 @@ private def runUnchecked (env : Env) : Args → IO (String × Bool)
   | .initCell => initCell env
   | .writeCell sources => writeCell env sources
   | .check targets => check env targets
-  | .extension name arguments =>
-    env.extensions.dispatch { project := env.projectDir, abort := env.abort, timeoutMs := env.checkTimeoutMs } name arguments
-  | .lsp request => Lode.Lsp.run env.root env.projectDir env.abort env.checkTimeoutMs request
+  | .extension name arguments => do
+    let timeoutMs ← Budget.capTimeout env.deadline env.checkTimeoutMs
+    env.extensions.dispatch { project := env.projectDir, abort := env.abort, timeoutMs } name arguments
+  | .lsp request => do
+    Lode.Lsp.run env.root env.projectDir env.abort (← Budget.capTimeout env.deadline env.checkTimeoutMs) request
   | .publish message => do
     try return (← env.publish message, false) catch e => return (s!"publish failed: {e}", true)
   | .lunBuild => do
@@ -704,6 +713,7 @@ def execute (env : Env) (policy : Policy) (allowed : List String) (call : ToolCa
       | .ok a => pure a
       | .error e => return result e true
     try
+      if ← Budget.expired env.deadline then return result "run deadline exceeded" true
       let (content, isError) ← run env authorized
       return result content isError
     catch e => return result (toString e) true

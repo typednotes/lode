@@ -11,10 +11,12 @@ Releases before 0.5.1 are described in their git tags and in `docs/release-*.md`
 
 - Add `init_cell` and `write_cell` to apply Linen's standard standalone
   cell scaffold and source layout within an authorized project.
+- Default to a configurable one-hour run deadline. Allow per-run step caps or
+  a configured USD token budget for direct Responses API calls.
 
 ### Changed
 
-- Pin the scaffold, runner dependency and image cache to [Linen 5.1.0](https://github.com/typednotes/linen/releases/tag/v5.1.0).
+- Pin the scaffold, runner dependency and image cache to [Linen 5.2.0](https://github.com/typednotes/linen/releases/tag/v5.2.0).
 
 - Run the cell example with a plain-language specification from stdin and
   GPT-6.2 Sol using `OPENAI_API_KEY` from `.env`. Lode derives the signature and

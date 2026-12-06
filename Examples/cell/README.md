@@ -29,6 +29,19 @@ checkout's pinned Lean and Linen resources. Lode reports the inferred
 interface, the build result, and the published commit. Without `--output`,
 each run gets a new directory under `output/`.
 
+Each run has a 3,600-second deadline by default. Change it with
+`LODE_RUN_TIMEOUT`, or set it to `0` for no deadline. Add a step limit or
+select `unlimited` to run with the time limit alone.
+
+```sh
+LODE_MAX_STEPS=60 bash Examples/cell/run.sh
+LODE_RUN_TIMEOUT=900 bash Examples/cell/run.sh
+```
+
+For a USD limit, set `LODE_MAX_USD` and the input and output token rates. The
+[run limits guide](../../docs/user-guide.md#h-put-a-bound-on-work) describes the
+settings and how Lode checks each request against the budget.
+
 Use the run directory to inspect the published contract and commit.
 
 ```sh
@@ -36,7 +49,9 @@ git -C output/cell/project.git log -1 main
 git -C output/cell/project.git show main:Cell/Contract.lean
 ```
 
-Send the worker one JSON-RPC `call` request per line on stdin, using the
-argument order and types Lode reports. The binary is `cell-worker` under
-`.lake/build/bin/` in the session checkout. See [signed cell output](../../docs/cell-output.md)
-for packaging a worker with compiler attestation and a signing key.
+The launcher prints a command with the absolute path to the compiled worker.
+Run it from any directory and send one JSON-RPC `call` request per line on
+stdin, using the argument order and types Lode reports. If you rebuild with
+Lake, run it from the generated project in the session checkout. See [signed
+cell output](../../docs/cell-output.md) for packaging a worker with compiler
+attestation and a signing key.
