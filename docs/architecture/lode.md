@@ -184,14 +184,20 @@ archive and content-addressed storage contract are open work.
 
 ### Shared cell package and invocation
 
-Lode takes the user's description of the behavior and derives a Lean signature,
-JSON codecs, and an implementation. Dependent types can refine the input and
-state what each successful result must establish at that input. Linen's
-`System.Cell.Project` owns the standalone cell layout, locked Lake project and
-stdio worker template. Lode's `init_cell` and `write_cell` tools apply Linen's
-edits within the authorized workspace. `check` builds the worker, and `publish`
-commits the authored sources.
-[`Lode/Tools.lean`](../../Lode/Tools.lean),
+The `cell` session runs dedicated roles in fresh model requests. Formalization
+receives the human intent and `Lode.CellSystem`'s Lean declarations. It produces
+`Cell/Contract.lean` with the full dependent Linen contract, including
+preconditions, postconditions and the supported effect row. Names in the
+contract can suggest an implementation approach. Required approaches are
+expressed as formal constraints. Lode checks and freezes the contract before
+sending it independently to core and wire roles.
+Neither role receives the transcript, project instruction files, or model tools.
+The core and wire modules under `Cell/Implementation/` both depend directly on
+the contract. Linen's `System.Cell.Project` owns the locked Lake project and stdio
+worker. Lode builds in a temporary project and gives a separate reviewer the
+built candidate and human intent. A rejection restarts formalization within
+the same budget. Acceptance gates installation and publication of the sources.
+[Cell authoring](../../Lode/CellAuthoring.lean),
 [cell example](../../Examples/cell/README.md).
 
 Linen's `System.Cell` defines the v2 manifest, verified package and typed call

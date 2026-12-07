@@ -116,7 +116,7 @@ native stdio command. [Architecture](docs/architecture/lode.md),
   scrubbed from what the model runs.
 - **Long sessions** — compaction by summary when the context fills up; an
   append-only log keeps everything.
-- **Two agents** — `build` does everything; `plan` reads, checks and proposes.
+- **Three session modes** — `build` edits projects, `plan` reads, checks and proposes, and `cell` uses a checked Lean specification handoff to author standalone Cells.
 - **Native stdio CLI** — `lode run` reads a task from stdin, writes assistant
   answers to stdout and progress/tool results to stderr, and can resume persisted
   sessions. It uses the same engine as the HTTP service.
@@ -218,7 +218,7 @@ invalid arguments or stdin. A recoverable tool error does not end a run.
 
 - `--repo` accepts a local path, `file://` URL or public `https://` repository;
   `--branch` defaults to `main`, `--path` to the repository root and `--agent`
-  to `build` (`plan` is also available).
+  to `build`. Use `plan` to investigate or `cell` to author a standalone Cell.
 - `--config session.json` accepts the [session request](#creating-a-session)
   shape, including `model`, `tools` and `buildContracts`; omit `message` and
   supply it on stdin. Runtime execution grants require authenticated HTTP
@@ -359,7 +359,7 @@ With `LODE_TOKEN` set, every route but `/_health` needs
     "maxTokens": 8192, "contextWindow": 200000
   },
   "lun": { "credentials": { … } },             // optional: what lun reads the repository with (default: source's)
-  "agent": "build",                            // or "plan"
+  "agent": "build",                            // or "plan" or "cell"
   "tools": ["read", "ls", "grep", "write", "edit", "todo", "check"], // optional standalone; app sends org policy
   "message": "Write a function that …"             // optional standalone; native app launch starts after projection binding
 }

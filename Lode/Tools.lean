@@ -534,7 +534,7 @@ private def readCellFile (env : Env) (path : String) : IO (Option String) := do
   return none
 
 /-- Check every destination before applying Linen's edits within the workspace. -/
-private def writeCellFiles (env : Env) (files : Array Project.File) : IO Unit := do
+def writeCellFiles (env : Env) (files : Array Project.File) : IO Unit := do
   let writes ← files.mapM fun edit => do
     let file ← cellPath env edit.path
     discard (cellFileExists file)
@@ -543,12 +543,15 @@ private def writeCellFiles (env : Env) (files : Array Project.File) : IO Unit :=
     if let some dir := file.parent then IO.FS.createDirAll dir
     IO.FS.writeFile file contents
 
-/-- Apply Linen's standard scaffold to the authorized project directory. -/
-private def initCell (env : Env) : IO (String × Bool) := do
+/-- Plan Linen's standard scaffold within the authorized project directory. -/
+def planCellScaffold (env : Env) : IO (Array Project.File) := do
   let report := fun error => IO.userError s!"init_cell: {error}"
   let config ← IO.ofExcept (env.cellProject.mapError report)
-  let edits ← IO.ofExcept ((← (Project.scaffold config (readCellFile env)).run).mapError report)
-  writeCellFiles env edits
+  IO.ofExcept ((← (Project.scaffold config (readCellFile env)).run).mapError report)
+
+/-- Apply Linen's standard scaffold to the authorized project directory. -/
+private def initCell (env : Env) : IO (String × Bool) := do
+  writeCellFiles env (← planCellScaffold env)
   return ("Cell project initialized. Supply both task-specific modules with write_cell before building. " ++
     "Use `open System.Cell` in the contract for the unqualified names in Linen's guide. " ++
     Project.authoringGuide ++ s!" Then run check with target {Project.target} and publish the sources.", false)

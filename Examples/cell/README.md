@@ -1,9 +1,10 @@
 # Generate and use a cell
 
 Describe the computation you want in plain language. Lode uses OpenAI's
-`gpt-6.2-sol` to infer a Lean contract, implement it, and adapt positional JSON
-to the typed arguments and result. Linen supplies the project and worker
-wrapper. Lode builds the worker and publishes its source to local Git.
+`gpt-6.2-sol` to formalize it as a complete Lean contract. The implementation
+and wire adapter are generated separately from the checked contract. Linen
+supplies the project and worker wrapper. Lode builds the worker, reviews it
+against your request, and publishes accepted sources to local Git.
 
 Install `jq` and the [build prerequisites](../../README.md#build). Put
 `OPENAI_API_KEY=...` in the Lode checkout's `.env`, using Bash assignment
@@ -29,12 +30,13 @@ returned. Linen provides a read-only effect for the immediate entries of
 the worker's current directory. Run the compiled worker from the directory
 you want it to inspect.
 
-The launcher seeds a local Git branch with the request and provides the
-checkout's pinned Lean and Linen resources. Lode reports the inferred
-interface, the build result, and the published commit. Without `--output`,
-each run gets a new directory under `output/`.
+The launcher gives Lode an empty local Git branch and the checkout's pinned
+Lean and Linen resources. It passes your request through the session. Lode
+reports the published commit and the launcher prints the worker path. Without
+`--output`, each run gets a new directory under `output/`.
 
-Each run has a 3,600-second deadline by default. Change it with
+Each candidate takes four model calls. A rejected review starts a new candidate
+within the same budget. Each run has a 3,600-second deadline by default. Change it with
 `LODE_RUN_TIMEOUT`, or set it to `0` for no deadline. Add a step limit or
 select `unlimited` to run with the time limit alone.
 
@@ -56,7 +58,7 @@ git -C output/cell/project.git show main:Cell/Contract.lean
 
 The launcher prints a command with the absolute path to the compiled worker.
 Run it from any directory and send one JSON-RPC `call` request per line on
-stdin, using the argument order and types Lode reports. If you rebuild with
+stdin, using the interface in `Cell/Contract.lean`. If you rebuild with
 Lake, run it from the generated project in the session checkout. See [signed
 cell output](../../docs/cell-output.md) for packaging a worker with compiler
 attestation and a signing key.

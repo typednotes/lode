@@ -20,7 +20,7 @@
     },
     "lun": { "credentials": { … } },             // optional: the warrant lun reads the repository with
                                                  // (default: the repository's)
-    "agent": "build",                            // or "plan"
+    "agent": "build",                            // or "plan" or "cell"
     "message": "Write a function that …"             // optional: starts a run at once
   }
   ```
@@ -207,7 +207,7 @@ def SessionSpec.parse (j : Json) (defaultModel : Option Model.Config) (allowLoca
   if let some org := orgs.head? then
     unless orgs.all (· == org) do throw "credentials: every connection must belong to the session's organization"
   let agent := r.agent.getD "build"
-  unless (Prompt.agent? agent).isSome do throw "agent: 'build' or 'plan'"
+  unless (Prompt.agent? agent).isSome do throw "agent: 'build', 'plan' or 'cell'"
   let message ← r.message.mapM (checkText · "message")
   let execution ← r.execution.mapM Runtime.Context.parse
   let buildContracts ← r.buildContracts.mapM Lun.BuildContracts.parse

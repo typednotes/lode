@@ -317,18 +317,26 @@ These project rules take precedence over the Permissions section above.
 - **Push only when explicitly requested by the user**, following the push-specific
   confirmation rules in Permissions above. Commits are fine when asked for.
 
-### Formal specifications for cell authoring
+### The Lean signature is the source of truth for Cell authoring
 
-- The user's statement of intent is the only natural-language specification.
-  Translate it into a formal Lean 4 contract before implementing the cell.
-- Provide system-supplied specifications and constraints as Lean 4 declarations.
-  Use dependent types to express admissible inputs, input-indexed results,
-  semantic postconditions, effect bounds, and capability restrictions. Preserve
-  supplied constraints when refining the user's intent.
-- Implement the cell and its boundary adapters against that contract. Construct
-  or verify input witnesses before execution, and require successful results to
-  carry their proofs. Check the contract, implementation, and adapters with the
-  pinned Lean 4 toolchain.
+- Give a dedicated specification agent the user's natural-language intent and
+  the system's Lean 4 specifications and constraints. Its deliverable is the
+  complete formal Cell signature, including the semantics. Use dependent types
+  for admissible inputs, input-indexed results, postconditions, effects and
+  capability bounds. Express every requirement in Lean declarations.
+- Use meaningful Lean identifiers for types, fields, and predicates to suggest
+  an algorithm or implementation approach when helpful. Treat these names as
+  hints. Encode any required approach or invariant in the formal contract.
+- Check the formal contract with the pinned Lean toolchain, then freeze it for
+  the attempt. Generate the implementation and boundary adapters in fresh
+  model contexts using only that contract and the applicable system interfaces.
+  Keep the original request, conversation history and review feedback out of
+  those contexts and the project workspace. Implementations consume input
+  witnesses and return results carrying their required proofs.
+- Build and package from the checked Lean artifacts. An independent final
+  review compares the completed candidate with the human intent. Publish only
+  an accepted candidate. If the review finds a mismatch, discard the candidate
+  and start again at formal specification within the same run budget.
 - Use ordinary Lean domain types in specifications, signatures, and core
   implementations. Keep JSON and protocol types in the wire adapters. Present
   the domain interface to the user independently of its transport.
@@ -387,6 +395,8 @@ IO modules:
 - `Lode/Secrets.lean` — endpoint-bound model API key versions in Typednotes Secrets.
 - `Lode/OAuth.lean` — configured direct-model browser authorization with PKCE and in-memory refresh.
 - `Lode/Extension.lean`, `Lode/Mcp.lean` — compile-time catalog, typed decoders and stdio or HTTP MCP calls.
+- `Lode/CellSystem.lean` and `Lode/CellAuthoring.lean` — formal system constraints,
+  isolated role prompts and standalone Cell source assembly.
 - `Lode/Cell.lean` — native cell manifests, digest verification and optional OpenPGP signing.
 - `Lode/CellPackage.lean`, `Lode/Output.lean` — signed Linen packages and published session exports.
 - `Lode/Workspace.lean` — the checkout: `open` (public/local git clone, or

@@ -31,6 +31,7 @@ import Linen.Data.Time.Clock
 import Linen.Data.Time.ISO8601
 import Lode.Spec
 import Lode.Tools
+import Lode.CellAuthoring
 import Lode.Prompt
 import Lode.Compaction
 import Lode.Lun
@@ -588,6 +589,123 @@ def Session.loop (s : Session) (r : Run) : IO Outcome := do
       if ← Budget.expired r.env.deadline then return .timedOut
       if asked || (← s.info.get).question.isSome then return .awaitingAnswer
 
+/-- Check cancellation and elapsed time before a Cell phase or publication. -/
+private def Session.cellStop (s : Session) (r : Run) : IO (Option Outcome) := do
+  if ← s.abort.get then return some .aborted
+  if ← Budget.expired r.env.deadline then return some .timedOut
+  return none
+
+/-- Read only human turns for formalization and final review. -/
+private def Session.cellIntent (s : Session) : IO String := do
+  let entries ← s.entries.get
+  return "\n\n".intercalate (entries.toList.filterMap fun
+    | .user text _ => some text
+    | _ => none)
+
+/-- Call one Cell role without access to the transcript or model tools. -/
+private def Session.cellStep [FromJson α] (s : Session) (r : Run)
+    (request : CellAuthoring.Request α) : ExceptT Outcome IO α := do
+  if let some stop ← s.cellStop r then throw stop
+  if let .steps limit := s.cfg.runLimit then
+    if (← s.steps.get) ≥ limit then throw (.outOfFuel limit)
+  let (phase, system, messages) := request.context
+  s.append (.event phase "" (← nowMs))
+  let m ← s.info.get
+  let step := assistantCount (← s.entries.get)
+  let reply ← Model.complete m.model (← s.transport) system #[] messages step
+    s.cfg.modelTimeoutMs s.abort s.id (some "agent") r.spend r.env.deadline
+  s.steps.modify (· + 1)
+  s.append (.assistant { reply with text := "", calls := #[], replay := none } m.model.name (← nowMs))
+  s.updateMeta fun mt => { mt with usage := mt.usage + reply.usage }
+  if let some stop ← s.cellStop r then throw stop
+  unless reply.calls.isEmpty && reply.stop != "length" && reply.stop != "max_tokens" do
+    throw (.failed s!"{phase} returned an incomplete or unexpected tool response")
+  let result := do
+    let json ← Json.parse reply.text
+    if let .ok message := json.getObjValAs? String "error" then throw message
+    fromJson? json
+  match result with
+  | .ok value => return value
+  | .error error => throw (.failed s!"{phase}: {error}")
+
+private def cellOperations : List Tools.Operation := [.initCell, .writeCell, .check, .publish]
+
+private def Session.withCellPolicy (s : Session) (ops : List Tools.Operation) (action : IO α) : IO α :=
+  s.toolPolicy.atomically (m := IO) do
+    let bounded ← get
+    for op in ops do
+      unless bounded.policy.permits op do throw (IO.userError s!"cell authoring requires permission for {op.name}")
+    action
+
+/-- Send the reviewer the same sources that will be installed after acceptance. -/
+private def reviewSources (files : Array System.Cell.Project.File) : String :=
+  "\n\n".intercalate (files.toList.map fun file => file.path ++ "\n" ++ file.content)
+
+/-- Type-check an attempt in a temporary project. A rejected candidate cannot
+    become project source or enter a later model context. -/
+private def Session.cellAttempt (s : Session) (r : Run) (intent : String)
+    (root : FilePath) : ExceptT Outcome IO (Option (Array System.Cell.Project.File)) := do
+  let staged := { r.env with root, project := [], seed := do
+    Workspace.seedCache s.cfg.packageCache root (← Budget.capTimeout r.env.deadline s.cfg.gitTimeoutMs) }
+  let plan ← (monadLift (s.withCellPolicy [.initCell] (Tools.planCellScaffold staged)) : ExceptT Outcome IO _)
+  let formal ← s.cellStep r (.specification intent)
+  let contract := formal.source
+  let checked ← (monadLift (s.withCellPolicy [.initCell, .writeCell, .check] do
+    Tools.writeCellFiles staged (plan ++ #[⟨"Cell/Contract.lean", contract⟩,
+      CellAuthoring.audit "import Cell.Contract" [`Cell.spec] (checkContract := true)])
+    Tools.check staged #["+Cell.Contract.Audit"]) : ExceptT Outcome IO _)
+  if let some stop ← s.cellStop r then throw stop
+  if checked.2 then
+    s.append (.event "cell_specification_rejected" checked.1 (← nowMs))
+    return none
+  let implementation ← s.cellStep r (.implementation contract)
+  let adapter ← s.cellStep r (.adapter contract)
+  let sources := CellAuthoring.candidateFiles contract implementation.core (adapter.wire contract)
+  let checked ← (monadLift (s.withCellPolicy [.writeCell, .check] do
+    Tools.writeCellFiles staged (sources.push (CellAuthoring.audit "import Cell.Implementation" [`Cell.run, `Cell.codecs]))
+    Tools.check staged #[System.Cell.Project.target, "+Cell.Contract.Audit"]) : ExceptT Outcome IO _)
+  if let some stop ← s.cellStop r then throw stop
+  if checked.2 then
+    s.append (.event "cell_candidate_rejected" checked.1 (← nowMs))
+    return none
+  let review ← s.cellStep r (.review intent (reviewSources (plan ++ sources)))
+  unless review.«matches» do
+    s.append (.event "cell_review_rejected" review.reason (← nowMs))
+    return none
+  return some sources
+
+/-- Install and publish only a candidate accepted against the current intent. -/
+private def Session.publishCell (s : Session) (r : Run) (sources : Array System.Cell.Project.File) : IO Bool :=
+  s.withCellPolicy cellOperations do
+    unless (← s.control.atomically (m := IO) get).queue.isEmpty do return false
+    if (← s.cellStop r).isSome then return false
+    let plan ← Tools.planCellScaffold r.env
+    Tools.writeCellFiles r.env (plan ++ sources)
+    let (build, failed) ← Tools.check r.env #[System.Cell.Project.target]
+    if (← s.cellStop r).isSome then return false
+    if failed then throw (IO.userError build)
+    s.control.atomically (m := IO) do
+      unless (← get).queue.isEmpty do return false
+      if (← s.cellStop r).isSome then return false
+      let report ← r.env.publish "Publish verified Lean Cell"
+      s.append (.event "cell_published" report (← nowMs))
+      return true
+
+/-- Repeat the whole pipeline when a candidate fails verification or review. -/
+private def Session.cellLoop (s : Session) (r : Run) : IO Outcome := do
+  discard (s.withCellPolicy cellOperations (Tools.planCellScaffold r.env))
+  repeat
+    if let some stop ← s.cellStop r then return stop
+    s.drainQueue
+    let intent ← s.cellIntent
+    let result ← IO.FS.withTempDir fun dir => do (s.cellAttempt r intent (← IO.FS.realPath dir)).run
+    match result with
+    | .error stop => return stop
+    | .ok none => pure ()
+    | .ok (some sources) =>
+      if ← s.publishCell r sources then
+        if ← s.tryFinish then return .done
+
 /-- Prepare and run to the end, recording how it ended. -/
 def Session.runToEnd (s : Session) : IO Unit := do
   s.steps.set 0
@@ -597,21 +715,24 @@ def Session.runToEnd (s : Session) : IO Unit := do
       let m ← s.info.get
       let some agent := Prompt.agent? m.agent | throw (IO.userError s!"unknown agent {m.agent}")
       let env ← s.toolEnv deadline
-      let cr ← s.creds.get
-      let canPublish := match Workspace.backend m.source.repo cr.repo.isSome with
-        | .git => m.source.repo.host == .local
-        | _ => true
-      let penv : Prompt.Environment :=
-        { repoUrl := m.source.repo.cloneUrl, branch := m.source.branch, projectPath := m.source.path
-          remoteHead := m.workspace.remoteHead, canPublish, hasLun := s.cfg.lun.isSome
-          toolchain := s.cfg.toolchain, linenRev := s.cfg.linenRev, date := isoDate (← nowMs) }
-      let system := Prompt.system agent penv (← Prompt.contextFiles env.root env.project) ++
-        "\n# Automatic mode\nThe app asks you to work autonomously within the declared project/tool/effect ceilings: inspect, edit, check, build and publish approved code without asking at every step. If a real user decision or missing non-secret requirement prevents correct work, call ask_user and pause. Do not invent an answer, request credentials, or treat an answer as expanded authority. Report permission denials; never bypass them.\n"
       s.updateMeta ({ · with error := none })
       let spend ← match s.cfg.runLimit with
         | .usd pricing => pure (some { pricing, used := ← IO.mkRef 0 } : Option Budget.Spend)
         | _ => pure none
-      s.loop { agent, system, env, spend }
+      if agent.name == Prompt.cell.name then
+        s.cellLoop { agent, system := "", env, spend }
+      else do
+        let cr ← s.creds.get
+        let canPublish := match Workspace.backend m.source.repo cr.repo.isSome with
+          | .git => m.source.repo.host == .local
+          | _ => true
+        let penv : Prompt.Environment :=
+          { repoUrl := m.source.repo.cloneUrl, branch := m.source.branch, projectPath := m.source.path
+            remoteHead := m.workspace.remoteHead, canPublish, hasLun := s.cfg.lun.isSome
+            toolchain := s.cfg.toolchain, linenRev := s.cfg.linenRev, date := isoDate (← nowMs) }
+        let system := Prompt.system agent penv (← Prompt.contextFiles env.root env.project) ++
+          "\n# Automatic mode\nThe app asks you to work autonomously within the declared project/tool/effect ceilings: inspect, edit, check, build and publish approved code without asking at every step. If a real user decision or missing non-secret requirement prevents correct work, call ask_user and pause. Do not invent an answer, request credentials, or treat an answer as expanded authority. Report permission denials; never bypass them.\n"
+        s.loop { agent, system, env, spend }
     catch e => if ← Budget.expired deadline then pure .timedOut else pure (.failed (toString e))
   match outcome with
   | .done => pure ()
@@ -751,7 +872,9 @@ def Session.updateAccess (s : Session) (fresh : CredentialSet := {})
         | .error e => return .error e
         | .ok bounded => pure (some bounded.context.bounds)
     if let some a := agent then
-      unless (Prompt.agent? a).isSome do return .error "message.agent: 'build' or 'plan'"
+      unless (Prompt.agent? a).isSome do return .error "message.agent: 'build', 'plan' or 'cell'"
+      if (a == Prompt.cell.name) != (m.agent == Prompt.cell.name) then
+        return .error "the cell authoring mode is selected at session launch"
       if ← s.running then return .error "the agent cannot change during a run"
     s.updateMeta fun mt =>
       { mt with tools := next.policy, toolCeiling := some s.toolCeiling

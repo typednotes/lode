@@ -10,8 +10,8 @@ Releases before 0.5.1 are described in their git tags and in `docs/release-*.md`
 ### Added
 
 - Author standalone Cells that list and inspect their working-directory entries.
-- Add `init_cell` and `write_cell` to apply Linen's standard standalone
-  cell scaffold and source layout within an authorized project.
+- Add a `cell` session with a checked Lean specification handoff, isolated core
+  and wire generation, and human-intent review before publication.
 - Default to a configurable one-hour run deadline. Allow per-run step caps or
   a configured USD token budget for direct Responses API calls.
 
@@ -20,8 +20,8 @@ Releases before 0.5.1 are described in their git tags and in `docs/release-*.md`
 - Pin the scaffold, runner dependency and image cache to [Linen 5.3.0](https://github.com/typednotes/linen/releases/tag/v5.3.0).
 
 - Run the cell example with a plain-language specification from stdin and
-  GPT-6.2 Sol using `OPENAI_API_KEY` from `.env`. Lode derives the signature and
-  codecs, then builds and publishes the generated project.
+  GPT-6.2 Sol using `OPENAI_API_KEY` from `.env`. Lode formalizes the intent and builds
+  and reviews the generated project before publishing.
 
 ### Fixed
 

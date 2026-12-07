@@ -58,17 +58,15 @@ else
 fi
 printf 'Run directory: %s\n' "$work" >&2
 
-# Give Lode an existing branch containing only the user's specification.
+# Give Lode an existing branch. The intent goes only to the session.
 seed="$work/seed"
 repo="$work/project.git"
 git init -q -b main "$seed"
-printf '%s\n' "$spec" > "$seed/task.md"
-git -C "$seed" add task.md
 git -C "$seed" -c user.name=Example -c user.email=example@lode.invalid \
-  -c commit.gpgsign=false commit -qm 'Add cell requirements'
+  -c commit.gpgsign=false commit --allow-empty -qm 'Initialize cell repository'
 git clone -q --bare "$seed" "$repo"
-jq -n --arg url "file://$repo" '{source: {$url, branch: "main"},
-  tools: ["read", "init_cell", "write_cell", "check", "publish"]}' >"$work/session.json"
+jq -n --arg url "file://$repo" '{source: {$url, branch: "main"}, agent: "cell",
+  tools: ["init_cell", "write_cell", "check", "publish"]}' >"$work/session.json"
 linen_rev="$(git -C "$linen" rev-parse HEAD)"
 mkdir -p "$work/cache/linen"
 ln -s "$linen" "$work/cache/linen/$linen_rev"
@@ -80,11 +78,11 @@ ln -s "$linen" "$work/cache/linen/$linen_rev"
       *) unset "$name" ;;
     esac
   done
-  LODE_WORKDIR="$work/state" LODE_MODEL_API=responses LODE_MODEL_NAME="$model" \
+  printf '%s\n' "$spec" | LODE_WORKDIR="$work/state" LODE_MODEL_API=responses LODE_MODEL_NAME="$model" \
   LODE_MODEL_BASE_URL=https://api.openai.com/v1 LODE_MODEL_API_KEY="$model_key" \
   LODE_TOOLCHAIN="$(cat "$root/lean-toolchain")" LODE_LINEN_REV="$linen_rev" \
   LODE_PACKAGE_CACHE="$work/cache" LODE_CHECK_TIMEOUT=120 \
-  "$lode" run --config "$work/session.json" < "$seed/task.md"
+  "$lode" run --config "$work/session.json"
 )
 
 checkout=("$work"/state/sessions/*/checkout)

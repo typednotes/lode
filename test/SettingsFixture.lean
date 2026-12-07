@@ -55,6 +55,16 @@ private def fixture (work : System.FilePath) : Application := fun req send => re
       return jsonResponse status401 (obj [("error", "rejected fixture-declined-key")])
     return jsonResponse status200 (obj [("choices", .arr #[obj [
       ("message", obj [("role", "assistant"), ("content", "Fixture reply.")]), ("finish_reason", "stop")]])])
+  | ["cell", "v1", "responses"], .standard .POST =>
+    let body ← readJson req
+    let log := work / "cell-requests.jsonl"
+    let step ← if ← log.pathExists then (·.size) <$> IO.FS.lines log else pure 0
+    append log body
+    let script ← checked (Json.parse (← IO.FS.readFile (work / "cell-replies.json")) >>= fromJson? (α := Array Json))
+    let some reply := script[step]? | throw (IO.userError "cell fixture script exhausted")
+    let output := obj [("type", "message"), ("content", .arr #[obj [
+      ("type", "output_text"), ("text", reply.compress)]])]
+    return jsonResponse status200 (obj [("status", "completed"), ("output", .arr #[output])])
   | ["v1", "responses", "input_tokens"], .standard .POST =>
     expect (auth == some "Bearer budget-fixture-key") "wrong budget credential"
     let body ← readJson req

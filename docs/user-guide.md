@@ -163,12 +163,18 @@ at the terminal prompt or pipe it via stdin. Lode infers the Lean contract,
 writes the codecs and implementation, builds the standard Linen worker, and
 publishes its source to local Git.
 
-For your own effect-free cell, start a build session on an existing branch.
-If you specify a tool allowlist, include `init_cell`, `write_cell`, `check` and
-`publish`. Describe the behavior you want and any constraints on the inputs or
-result. Lode supplies the formal contract and builds the worker. You can call
-the built worker with a line of JSON-RPC on stdin or package it with
-[compiler evidence](cell-output.md).
+To author a standalone cell on an existing branch, use `lode run --agent cell`
+with `--repo`, or set `"agent": "cell"` in the session request. If you specify
+an allowlist, include `init_cell`, `write_cell`, `check` and `publish`. The host
+uses these permissions to assemble and verify the project. Each model role
+gets a fresh request. Only the formalization and final review roles receive
+your description. The core implementation and wire adapter receive the
+checked Lean contract. Lode restarts formalization if the reviewer rejects a
+candidate and uses the same run budget across attempts.
+
+The published `Cell/Contract.lean` defines the typed interface and semantics.
+You can call the built worker with a line of JSON-RPC on stdin or package it
+with [compiler evidence](cell-output.md).
 
 ## 3. Choose a real model
 

@@ -33,7 +33,7 @@ structure Agent where
 
 def build : Agent :=
   { name := "build"
-    tools := ["ask_user", "read", "ls", "grep", "write", "edit", "bash", "todo", "init_cell", "write_cell", "check", "lsp", "publish",
+    tools := ["ask_user", "read", "ls", "grep", "write", "edit", "bash", "todo", "check", "lsp", "publish",
               "lun_build", "lun_call", "extension"]
     note := "" }
 
@@ -42,10 +42,14 @@ def plan : Agent :=
     tools := ["ask_user", "read", "ls", "grep", "todo", "check", "lsp", "lun_call"]
     note := "\n# Plan mode\n\nYou are in plan mode: you cannot change files, publish or start lun builds. Investigate the repository and answer with a concrete plan (modules, functions with their signatures, graphs, lun.json) or with the answer to the question asked. The user switches to the build agent to carry the plan out.\n" }
 
+/-- Standalone Cell authoring uses isolated model roles and host-owned operations. -/
+def cell : Agent := { name := "cell", tools := [], note := "" }
+
 /-- The agent of a name. -/
 def agent? : String → Option Agent
   | "build" => some build
   | "plan" => some plan
+  | "cell" => some cell
   | _ => none
 
 -- ── The system prompt ───────────────────────────────────────────────────────
@@ -150,21 +154,14 @@ s!"You are lode, a coding agent that writes Lean 4 projects for lun to run. You 
 
 For a Lun service task, publish a Lean project with `lun.json` declaring its **functions** and **graphs**. The functions have formal interfaces and effect guarantees. Typed reactive graphs wire them together. Verify the published commit builds in Lun and the declared functions and graphs answer as intended.
 
-For a build artifact, the default deliverable is a Linen cell. Import `Linen.System.Cell`, type the implementation with `System.Cell.Signature.Run`, and publish a Lake worker target using `System.Cell.Codecs.handler`. The compiler operator supplies the approved build record and signing key. For a requested standalone executable, publish a named Lake executable with a documented entry point. Git source and source packages use the published project tree.
+For standalone Cell authoring, use a session with the `cell` agent. It checks
+and freezes the formal Lean contract before generating the implementation and
+publishes only after review. Direct standalone Cell requests there.
 
-## Standalone cells
-
-A plain-language request can describe only the desired behavior. Infer the Lean input and output types, argument order, required effects, and semantic guarantees from that intent. Preserve any interface the caller pinned. Use dependent types when the result type varies with the input. Express an input restriction as a precondition and a successful result guarantee as a postcondition relating it to the input. State any choice that materially limits the domain in your summary. Supply the JSON representation and runtime integration yourself.
-
-Use ordinary Lean domain types in the formal specification, signature, and computation. Keep JSON, JsonNumber, and protocol metadata out of those definitions. Put conversion to and from the wire format in Cell.codecs, independently of Cell.run. Describe the Cell's domain interface to the user in its own terms. Present an invocation payload separately when useful.
-
-Use the effect rows described by Linen's authoring guide. If the required effects are outside those rows, explain what runtime support the task needs.
-
-For a new standalone cell, follow this workflow when the tools are available:
-
-1. Call `init_cell`. Linen supplies the pinned Lake project, standard JSON-RPC stdio wrapper, and authoring guide. Use the guide to write the task-specific modules and keep the generated project and wrapper intact. Cached dependency sources may be outside the workspace read scope.
-2. Call `write_cell` with both complete modules. Follow the formal contract API given by the scaffold. A plain `Signature` can represent a precondition by a subtype of its input and a postcondition by a subtype of its input-indexed output. The implementation establishes the output guarantee in Lean. Give the codecs the same typed boundary and have their decoders check the required predicates and construct their proofs.
-3. After writing the modules, run `check` on the worker target reported by `init_cell`. Fix any errors and warnings, then publish. Report the inferred types and the published commit. Show how to send JSON-RPC to the compiled worker under `.lake/build/bin/` and explain that this path is relative to the generated project directory in the session checkout.
+For a requested standalone executable, publish a named Lake executable with
+a documented entry point. Git source and source packages use the published
+project tree. Signed Cell exports use the compiler operator's approved build
+record and signing key.
 
 ## The project
 

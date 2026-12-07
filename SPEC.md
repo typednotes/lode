@@ -59,22 +59,25 @@
   Git output returns immutable coordinates. Source package output is a gzip
   archive of the tracked project tree. Files are staged before publication to
   a new directory. Failed exports leave no deliverable at that destination.
-- **S11. Cell authoring.** The build prompt accepts a description of behavior
-  for a standalone cell and guides Lode to derive a Lean signature with
-  input-dependent results, preconditions and postconditions as needed. The
-  formal interface uses Lean domain types. Its
-  codecs reconstruct the required witnesses at the wire boundary.
-  `init_cell` takes no arguments and requires
-  the build agent and session tool permission. It applies the standard
-  Linen scaffold in the selected project directory using the operator's
-  Linen revision and Lean toolchain. Existing scaffold files with
-  different content cause a refusal before files are written. Existing Git
-  ignore rules are preserved. `write_cell` accepts both complete Lean modules
-  and can write only `Cell/Contract.lean` and `Cell/Implementation.lean`.
-  The wrapper type-checks the entry point against the signature and the
-  standalone effect rows supported by Linen. `check` builds it
-  and `publish` records it in Git. Signed packages require separate compiler
-  evidence and signing authority.
+- **S11. Standalone Cell authoring.** A session launched with `agent: "cell"`
+  sends the user's intent and the system's Lean declarations to a dedicated
+  specification role. Lode checks and freezes the resulting dependent
+  `System.Cell.Contract`, including the input, indexed result, effect row,
+  precondition, and postcondition. Lean identifiers can convey optional
+  implementation hints. Required approaches are expressed in the contract.
+  Independent core and wire roles each receive the checked contract in a
+  fresh request, with no tool access, user turns,
+  project instructions, assistant history, or review feedback. The core returns
+  its proof with each successful result. The adapter reconstructs witnesses
+  when decoding. Linen supplies the scaffold and executable wrapper.
+  Lode builds the candidate and checks its exported declarations for axioms
+  outside Lean's standard foundations. A fresh reviewer compares the built
+  candidate to the intent. A rejected review restarts formalization within
+  the same run budget. Only an accepted candidate for the current intent is
+  published. The host checks session permissions for `init_cell`, `write_cell`,
+  `check`, and `publish` and preserves existing Git ignore rules. Conflicting
+  scaffold files cause refusal before edits. Cell packaging consumes the
+  published source snapshot and compiler evidence, with separate signing authority.
 - **S12. Per-run limits.** The default monotonic run deadline is 3600 seconds.
   Operators can change or disable it and select a nonnegative step count,
   unlimited steps, or a USD model token budget. The deadline gates new work

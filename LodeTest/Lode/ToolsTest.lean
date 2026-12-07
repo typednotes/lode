@@ -96,7 +96,10 @@ namespace LodeTests.Tools
 #guard ((Args.parse "write_cell" "{\"contract\":\"import Linen.System.Cell\",\"implementation\":\"import Cell.Contract\"}").toOption.map
   Args.operation) == some .writeCell
 #guard (Args.parse "write_cell" "{\"contract\":\"\",\"implementation\":\"import Cell.Contract\"}").isOk == false
-#guard (specsFor Lode.Prompt.build.tools).size == specs.size
+-- Standalone Cell permissions are exercised by the host, never model-dispatched.
+#guard (specsFor Lode.Prompt.build.tools).map (·.name) ==
+  (specs.filter fun spec => !["init_cell", "write_cell"].contains spec.name).map (·.name)
+#guard (specsFor Lode.Prompt.cell.tools).isEmpty
 -- Every tool the agents name exists, and every spec is an object schema.
 #guard (Lode.Prompt.build.tools ++ Lode.Prompt.plan.tools).all fun n => (Operation.parse n).isOk
 #guard specs.all fun s => s.schema.getObjValAs? String "type" == .ok "object"
