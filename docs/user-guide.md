@@ -169,8 +169,9 @@ an allowlist, include `init_cell`, `write_cell`, `check` and `publish`. The host
 uses these permissions to assemble and verify the project. Each model role
 gets a fresh request. Only the formalization and final review roles receive
 your description. The core implementation and wire adapter receive the
-checked Lean contract. Lode restarts formalization if the reviewer rejects a
-candidate and uses the same run budget across attempts.
+checked Lean contract. The reviewer supplies examples, and Lode executes them
+against the compiled worker before publication. If review or execution finds
+a mismatch, Lode restarts formalization within the same run budget.
 [Cell authoring flowchart](architecture/lode.md#shared-cell-package-and-invocation).
 
 The published `Cell/Contract.lean` defines the typed interface and semantics.

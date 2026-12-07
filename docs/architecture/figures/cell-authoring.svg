@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 720" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 830" role="img" aria-labelledby="title desc">
   <title id="title">Lode Cell authoring workflow</title>
-  <desc id="desc">The original human spec goes to two roles, the formalization agent and the final reviewer. The formalization agent receives Lean system constraints and produces a Lean contract. Lode checks and freezes the contract. Its identifiers can suggest an approach. The core and wire agents each receive only the checked contract as their task input. Lode builds the candidate, and the reviewer compares it with the original human spec. A mismatch discards the candidate and restarts formalization within the run budget. A match permits publication and packaging from checked artifacts.</desc>
+  <desc id="desc">The original human spec goes to the formalization agent and final reviewer. The formalization agent receives Lean system constraints and produces a draft. If Lean rejects it, a repair role receives the draft and compiler diagnostics. Lode checks and freezes the contract. Its identifiers can suggest an approach. The core and wire agents receive the checked contract as their task input. Lode checks each module and routes failures to its own repair role. Lode builds the candidate, and the reviewer compares it with the original human spec and provides executable examples. Lode compares the worker's results with the expected values. A mismatch discards the candidate and restarts formalization within the run budget. Successful review and execution permit publication and packaging from checked artifacts.</desc>
   <defs>
     <path id="arrowhead" d="M0 0 L10 5 L0 10 Z"/>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
@@ -26,20 +26,24 @@
       .retry { stroke-dasharray: 6 5; }
     </style>
   </defs>
-  <rect width="960" height="720" rx="18" fill="#f3f7fa"/>
+  <rect width="960" height="830" rx="18" fill="#f3f7fa"/>
 
   <path class="intent" d="M246 144 H318"/>
   <path class="intent" d="M140 174 V573 H318"/>
   <path class="edge" d="M472 79 V110"/>
   <path class="edge" d="M472 174 V204"/>
+  <path class="retry" d="M472 190 H744 V204"/>
+  <path class="retry" d="M662 243 H626"/>
   <path class="line" d="M472 278 V300"/>
   <path class="edge" d="M472 300 H335 V324"/>
   <path class="edge" d="M472 300 H609 V324"/>
-  <path class="line" d="M335 392 V415 H609 V392"/>
-  <path class="edge" d="M472 415 V437"/>
+  <path class="line" d="M335 408 V424 H609 V408"/>
+  <path class="edge" d="M472 424 V437"/>
   <path class="edge" d="M472 501 V538"/>
   <path class="edge" d="M472 605 V648"/>
+  <path class="edge" d="M472 716 V758"/>
   <path class="retry" d="M622 573 H859 V144 H626"/>
+  <path class="line" stroke-dasharray="6 5" d="M622 684 H859 V573"/>
 
   <rect class="intent-box" x="34" y="114" width="212" height="60" rx="10"/>
   <text class="label" x="140" y="151">Human spec</text>
@@ -50,26 +54,36 @@
   <rect class="contract" x="322" y="208" width="300" height="70" rx="10"/>
   <text class="label" x="472" y="237">Checked Lean contract</text>
   <text class="detail" x="472" y="261">Types, predicates, naming hints</text>
+  <rect class="box" x="662" y="208" width="164" height="70" rx="10"/>
+  <text class="label" x="744" y="237">Repair draft</text>
+  <text class="detail" x="744" y="261">Lean diagnostics</text>
 
-  <rect class="box" x="215" y="328" width="240" height="64" rx="10"/>
-  <text class="label" x="335" y="355">Implementation agent</text>
-  <text class="detail" x="335" y="378">Checked contract only</text>
-  <rect class="box" x="489" y="328" width="240" height="64" rx="10"/>
-  <text class="label" x="609" y="355">Wire adapter agent</text>
-  <text class="detail" x="609" y="378">Checked contract only</text>
+  <rect class="box" x="215" y="328" width="240" height="80" rx="10"/>
+  <text class="label" x="335" y="353">Implementation agent</text>
+  <text class="detail" x="335" y="375">Checked contract</text>
+  <text class="detail" x="335" y="396">Check and repair in isolation</text>
+  <rect class="box" x="489" y="328" width="240" height="80" rx="10"/>
+  <text class="label" x="609" y="353">Wire adapter agent</text>
+  <text class="detail" x="609" y="375">Checked contract</text>
+  <text class="detail" x="609" y="396">Check and repair in isolation</text>
   <rect class="box" x="322" y="441" width="300" height="60" rx="10"/>
   <text class="label" x="472" y="478">Build and check worker</text>
 
   <rect class="box" x="322" y="542" width="300" height="63" rx="10"/>
   <text class="label" x="472" y="570">Final reviewer</text>
-  <text class="detail" x="472" y="593">Compare built Cell with intent</text>
+  <text class="detail" x="472" y="593">Compare intent and select examples</text>
   <text class="branch intent-label" x="229" y="560">Original spec</text>
   <rect x="775" y="424" width="168" height="63" rx="10" fill="#f3f7fa"/>
   <text class="branch" x="859" y="447">Mismatch</text>
   <text class="detail" x="859" y="470">Restart within budget</text>
-  <text class="branch" x="518" y="632">Match</text>
+  <text class="branch" x="544" y="632">Review passed</text>
 
-  <rect class="published" x="322" y="652" width="300" height="56" rx="10"/>
-  <text class="label" x="472" y="677">Publish accepted Cell</text>
-  <text class="detail" x="472" y="697">Optional signed package export</text>
+  <rect class="box" x="322" y="652" width="300" height="64" rx="10"/>
+  <text class="label" x="472" y="680">Run validation examples</text>
+  <text class="detail" x="472" y="702">Check against expected values</text>
+  <text class="branch" x="560" y="743">All examples pass</text>
+
+  <rect class="published" x="322" y="762" width="300" height="56" rx="10"/>
+  <text class="label" x="472" y="787">Publish accepted Cell</text>
+  <text class="detail" x="472" y="807">Optional signed package export</text>
 </svg>

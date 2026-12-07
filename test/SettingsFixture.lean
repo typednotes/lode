@@ -62,6 +62,12 @@ private def fixture (work : System.FilePath) : Application := fun req send => re
     append log body
     let script ← checked (Json.parse (← IO.FS.readFile (work / "cell-replies.json")) >>= fromJson? (α := Array Json))
     let some reply := script[step]? | throw (IO.userError "cell fixture script exhausted")
+    if (reply.getObjValAs? Bool "fixtureTruncated").toOption == some true then
+      let detail := obj [("reason", "max_output_tokens")]
+      let fragment := obj [("type", "output_text"), ("text", "{TRUNCATED_SENTINEL")]
+      let output := obj [("type", "message"), ("content", .arr #[fragment])]
+      return jsonResponse status200 (obj [("status", "incomplete"),
+        ("incomplete_details", detail), ("output", .arr #[output])])
     let output := obj [("type", "message"), ("content", .arr #[obj [
       ("type", "output_text"), ("text", reply.compress)]])]
     return jsonResponse status200 (obj [("status", "completed"), ("output", .arr #[output])])

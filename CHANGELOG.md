@@ -12,6 +12,8 @@ Releases before 0.5.1 are described in their git tags and in `docs/release-*.md`
 - Author standalone Cells that list and inspect their working-directory entries.
 - Add a `cell` session with a checked Lean specification handoff, isolated core
   and wire generation, and human-intent review before publication.
+- Run reviewer-supplied examples against the compiled Cell and require the
+  expected results before publication.
 - Default to a configurable one-hour run deadline. Allow per-run step caps or
   a configured USD token budget for direct Responses API calls.
 
@@ -26,6 +28,12 @@ Releases before 0.5.1 are described in their git tags and in `docs/release-*.md`
 ### Fixed
 
 - Accept successful OpenAI Responses replies that carry `"error": null`.
+- Retry token-limited Cell replies up to the configured per-call cap without
+  replaying partial responses.
+- Use Lean compiler diagnostics to repair rejected Cell contracts and stop
+  when repair repeats a rejected draft.
+- Check and repair the core and wire adapter independently against the frozen
+  contract before building the Cell worker.
 
 ## [0.7.0] — 2026-12-03
 

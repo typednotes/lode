@@ -4,7 +4,8 @@ Describe the computation you want in plain language. Lode uses OpenAI's
 `gpt-6.2-sol` to formalize it as a complete Lean contract. The implementation
 and wire adapter are generated separately from the checked contract. Linen
 supplies the project and worker wrapper. Lode builds the worker, reviews it
-against your request, and publishes accepted sources to local Git.
+against your request, then runs two to five examples and checks their results
+before publishing to local Git.
 
 Install `jq` and the [build prerequisites](../../README.md#build). Put
 `OPENAI_API_KEY=...` in the Lode checkout's `.env`, using Bash assignment
@@ -35,8 +36,17 @@ Lean and Linen resources. It passes your request through the session. Lode
 reports the published commit and the launcher prints the worker path. Without
 `--output`, each run gets a new directory under `output/`.
 
-Each candidate takes four model calls. A rejected review starts a new candidate
-within the same budget. Each run has a 3,600-second deadline by default. Change it with
+Each candidate normally takes four model calls. If Lean rejects the formal
+draft, a repair call uses the draft and diagnostics before implementation starts.
+A core or wire failure is repaired against the same checked contract.
+A rejected review or failed example starts a new candidate within the same
+budget. The launcher allows up
+to 32,768 output tokens per reply when no settings file is provided. Lode starts
+with at most 8,192 and retries a truncated reply with a larger allowance up to
+that cap. Set `LODE_MODEL_MAX_TOKENS` or `model.maxTokens` in the settings file
+to configure the cap.
+
+Each run has a 3,600-second deadline by default. Change it with
 `LODE_RUN_TIMEOUT`, or set it to `0` for no deadline. Add a step limit or
 select `unlimited` to run with the time limit alone.
 

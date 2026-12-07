@@ -605,28 +605,38 @@ private def Session.cellIntent (s : Session) : IO String := do
 /-- Call one Cell role without access to the transcript or model tools. -/
 private def Session.cellStep [FromJson α] (s : Session) (r : Run)
     (request : CellAuthoring.Request α) : ExceptT Outcome IO α := do
-  if let some stop ← s.cellStop r then throw stop
-  if let .steps limit := s.cfg.runLimit then
-    if (← s.steps.get) ≥ limit then throw (.outOfFuel limit)
-  let (phase, system, messages) := request.context
-  s.append (.event phase "" (← nowMs))
-  let m ← s.info.get
-  let step := assistantCount (← s.entries.get)
-  let reply ← Model.complete m.model (← s.transport) system #[] messages step
-    s.cfg.modelTimeoutMs s.abort s.id (some "agent") r.spend r.env.deadline
-  s.steps.modify (· + 1)
-  s.append (.assistant { reply with text := "", calls := #[], replay := none } m.model.name (← nowMs))
-  s.updateMeta fun mt => { mt with usage := mt.usage + reply.usage }
-  if let some stop ← s.cellStop r then throw stop
-  unless reply.calls.isEmpty && reply.stop != "length" && reply.stop != "max_tokens" do
-    throw (.failed s!"{phase} returned an incomplete or unexpected tool response")
-  let result := do
-    let json ← Json.parse reply.text
-    if let .ok message := json.getObjValAs? String "error" then throw message
-    fromJson? json
-  match result with
-  | .ok value => return value
-  | .error error => throw (.failed s!"{phase}: {error}")
+  let (phase, instructions, messages) := request.context
+  let system := instructions ++ s!"\nPinned Lean toolchain: {s.cfg.toolchain}\n"
+  let model := (← s.info.get).model
+  let mut maxTokens := if model.api == .responses then min model.maxTokens 8192 else model.maxTokens
+  repeat
+    if let some stop ← s.cellStop r then throw stop
+    if let .steps limit := s.cfg.runLimit then
+      if (← s.steps.get) ≥ limit then throw (.outOfFuel limit)
+    s.append (.event phase "" (← nowMs))
+    let step := assistantCount (← s.entries.get)
+    let reply ← Model.complete {model with maxTokens} (← s.transport) system #[] messages step
+      s.cfg.modelTimeoutMs s.abort s.id (some "agent") r.spend r.env.deadline
+    s.steps.modify (· + 1)
+    s.append (.assistant { reply with text := "", calls := #[], replay := none } model.name (← nowMs))
+    s.updateMeta fun mt => { mt with usage := mt.usage + reply.usage }
+    if let some stop ← s.cellStop r then throw stop
+    unless reply.calls.isEmpty do
+      throw (.failed s!"{phase} returned an unexpected tool call")
+    if reply.stop == "length" || reply.stop == "max_tokens" then
+      if maxTokens == model.maxTokens then break
+      let next := min model.maxTokens (maxTokens * 2)
+      s.append (.event "cell_phase_retry" s!"{phase} reached {maxTokens} output tokens. Retrying with {next}." (← nowMs))
+      maxTokens := next
+      continue
+    let result := do
+      let json ← Json.parse reply.text
+      if let .ok message := json.getObjValAs? String "error" then throw message
+      fromJson? json
+    match result with
+    | .ok value => return value
+    | .error error => throw (.failed s!"{phase}: {error}")
+  throw (.failed s!"{phase} reached its {model.maxTokens}-token output limit. Raise model.maxTokens or LODE_MODEL_MAX_TOKENS and retry.")
 
 private def cellOperations : List Tools.Operation := [.initCell, .writeCell, .check, .publish]
 
@@ -641,38 +651,100 @@ private def Session.withCellPolicy (s : Session) (ops : List Tools.Operation) (a
 private def reviewSources (files : Array System.Cell.Project.File) : String :=
   "\n\n".intercalate (files.toList.map fun file => file.path ++ "\n" ++ file.content)
 
-/-- Type-check an attempt in a temporary project. A rejected candidate cannot
-    become project source or enter a later model context. -/
+/-- Run each review probe with an isolated working directory and compare the
+    worker's actual response to its expected result. -/
+private def runCellProbes (env : Tools.Env) (probes : Array CellAuthoring.Probe) : IO (Except String Nat) := do
+  let worker := env.projectDir / ".lake" / "build" / "bin" / System.Cell.Project.target
+  for (probe, index) in probes.toList.zipIdx do
+    let result ← match probe.request with
+      | .error error => pure (.error error)
+      | .ok request => IO.FS.withTempDir fun dir => do
+        for file in probe.files.getD #[] do
+          IO.FS.writeBinFile (dir / file.name) (ByteArray.mk (Array.replicate file.sizeBytes 0))
+        let timeout ← Budget.capTimeout env.deadline env.checkTimeoutMs
+        let result ← System.Process.run worker.toString #[] timeout (cwd := dir)
+          (env := Process.toolEnv) (input := some request) (abort := env.abort)
+        unless result.ok do return .error (result.describe "cell worker")
+        return probe.checkResponse result.stdout
+    if let .error error := result then
+      let (detail, _) := Tools.truncateHead error 20 1000
+      return .error s!"Example {index + 1}: {detail}"
+  return .ok probes.size
+
+private structure CellDraft (α : Type) where
+  initial : CellAuthoring.Request α
+  render : α → System.Cell.Project.File
+  repair : String → String → CellAuthoring.Request α
+  audit : CellAuthoring.Audit
+
+/-- Compile one draft in isolation and route its errors back to its own role.
+    Checked modules survive repairs to other modules in the same attempt. -/
+private def Session.checkCellDraft [FromJson α] (s : Session) (r : Run) (staged : Tools.Env)
+    (draft : CellDraft α) (setup : Array System.Cell.Project.File := #[]) :
+    ExceptT Outcome IO (Option (α × System.Cell.Project.File)) := do
+  let (phase, _, _) := draft.initial.context
+  let audit := draft.audit.file
+  let operations := [.writeCell, .check] ++ (if setup.isEmpty then [] else [.initCell])
+  let mut result ← s.cellStep r draft.initial
+  let mut rejected : Array (String × String) := #[]
+  repeat
+    let file := draft.render result
+    if let some (_, diagnostics) := rejected.find? (·.1 == file.content) then
+      throw (.failed s!"{phase} repair repeated a rejected draft.\n\n{diagnostics}")
+    let checked ← (monadLift (s.withCellPolicy operations do
+      Tools.writeCellFiles staged (setup ++ #[file, audit])
+      Tools.check staged #["+Cell.Contract.Audit"]) : ExceptT Outcome IO _)
+    if let some stop ← s.cellStop r then throw stop
+    if !checked.2 then return some (result, file)
+    s.append (.event (phase ++ "_rejected") checked.1 (← nowMs))
+    let queued ← (monadLift (s.control.atomically (m := IO) do
+      return !(← get).queue.isEmpty) : ExceptT Outcome IO Bool)
+    if queued then break
+    let (diagnostics, _) := Tools.truncateHead checked.1 100 8000
+    rejected := rejected.push (file.content, diagnostics)
+    result ← s.cellStep r (draft.repair file.content diagnostics)
+  return none
+
+/-- Stage each module against the frozen contract, then build and review the worker. -/
 private def Session.cellAttempt (s : Session) (r : Run) (intent : String)
     (root : FilePath) : ExceptT Outcome IO (Option (Array System.Cell.Project.File)) := do
   let staged := { r.env with root, project := [], seed := do
     Workspace.seedCache s.cfg.packageCache root (← Budget.capTimeout r.env.deadline s.cfg.gitTimeoutMs) }
   let plan ← (monadLift (s.withCellPolicy [.initCell] (Tools.planCellScaffold staged)) : ExceptT Outcome IO _)
-  let formal ← s.cellStep r (.specification intent)
-  let contract := formal.source
-  let checked ← (monadLift (s.withCellPolicy [.initCell, .writeCell, .check] do
-    Tools.writeCellFiles staged (plan ++ #[⟨"Cell/Contract.lean", contract⟩,
-      CellAuthoring.audit "import Cell.Contract" [`Cell.spec] (checkContract := true)])
-    Tools.check staged #["+Cell.Contract.Audit"]) : ExceptT Outcome IO _)
-  if let some stop ← s.cellStop r then throw stop
-  if checked.2 then
-    s.append (.event "cell_specification_rejected" checked.1 (← nowMs))
-    return none
-  let implementation ← s.cellStep r (.implementation contract)
-  let adapter ← s.cellStep r (.adapter contract)
-  let sources := CellAuthoring.candidateFiles contract implementation.core (adapter.wire contract)
+  let some (formal, contract) ← s.checkCellDraft r staged {
+    initial := .specification intent, repair := .repairSpecification, audit := .contract
+    render := fun spec => ⟨"Cell/Contract.lean", spec.source⟩
+  } plan | return none
+  let some (_, core) ← s.checkCellDraft r staged {
+    initial := .implementation contract.content, repair := .repairImplementation contract.content
+    audit := .core, render := CellAuthoring.Definition.core
+  } | return none
+  let some (_, wire) ← s.checkCellDraft r staged {
+    initial := .adapter contract.content, repair := .repairAdapter contract.content
+    audit := .wire, render := (·.wire contract.content)
+  } | return none
+  let sources := CellAuthoring.candidateFiles contract.content core wire
   let checked ← (monadLift (s.withCellPolicy [.writeCell, .check] do
-    Tools.writeCellFiles staged (sources.push (CellAuthoring.audit "import Cell.Implementation" [`Cell.run, `Cell.codecs]))
-    Tools.check staged #[System.Cell.Project.target, "+Cell.Contract.Audit"]) : ExceptT Outcome IO _)
+    Tools.writeCellFiles staged sources
+    Tools.check staged #[System.Cell.Project.target]) : ExceptT Outcome IO _)
   if let some stop ← s.cellStop r then throw stop
-  if checked.2 then
-    s.append (.event "cell_candidate_rejected" checked.1 (← nowMs))
-    return none
+  if checked.2 then throw (.failed s!"Cell worker failed to build with the checked modules.\n\n{checked.1}")
   let review ← s.cellStep r (.review intent (reviewSources (plan ++ sources)))
   unless review.«matches» do
     s.append (.event "cell_review_rejected" review.reason (← nowMs))
     return none
-  return some sources
+  s.append (.event "cell_validation" "Running review examples against the compiled worker." (← nowMs))
+  let validated ← match review.probes formal.effects with
+    | .error error => pure (.error error)
+    | .ok probes => (monadLift (s.withCellPolicy [.check] (runCellProbes staged probes)) : ExceptT Outcome IO _)
+  if let some stop ← s.cellStop r then throw stop
+  match validated with
+  | .error error =>
+    s.append (.event "cell_validation_rejected" error (← nowMs))
+    return none
+  | .ok count =>
+    s.append (.event "cell_validation_passed" s!"{count} executable example(s) matched." (← nowMs))
+    return some sources
 
 /-- Install and publish only a candidate accepted against the current intent. -/
 private def Session.publishCell (s : Session) (r : Run) (sources : Array System.Cell.Project.File) : IO Bool :=

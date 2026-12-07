@@ -6,6 +6,7 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 lode="$root/.lake/build/bin/lode"
 linen="$root/.lake/packages/linen"
 model=gpt-6.2-sol
+output_tokens=32768
 usage() {
   cat <<HELP
 Usage: bash Examples/cell/run.sh [--output NEW_DIR]
@@ -14,6 +15,8 @@ Describe a computation on stdin. Lode uses OpenAI to generate, build and publish
 On a terminal, enter the specification and press Ctrl-D when finished.
 Uses OPENAI_API_KEY and optional LODE_MODEL_NAME from $root/.env.
 The default model is $model.
+Without a settings file, the example allows up to $output_tokens output tokens per reply.
+Set LODE_MODEL_MAX_TOKENS to change the cap, or model.maxTokens in LODE_SETTINGS.
 LODE_RUN_TIMEOUT sets the elapsed-time limit in seconds (default 3600, 0 disables it).
 LODE_MAX_STEPS adds a step cap. Use unlimited to select no step cap.
 LODE_MAX_USD selects a USD limit with the configured input and output token rates.
@@ -78,6 +81,9 @@ ln -s "$linen" "$work/cache/linen/$linen_rev"
       *) unset "$name" ;;
     esac
   done
+  if [[ -z "${LODE_SETTINGS:-}" ]]; then
+    export LODE_MODEL_MAX_TOKENS="${LODE_MODEL_MAX_TOKENS:-$output_tokens}"
+  fi
   printf '%s\n' "$spec" | LODE_WORKDIR="$work/state" LODE_MODEL_API=responses LODE_MODEL_NAME="$model" \
   LODE_MODEL_BASE_URL=https://api.openai.com/v1 LODE_MODEL_API_KEY="$model_key" \
   LODE_TOOLCHAIN="$(cat "$root/lean-toolchain")" LODE_LINEN_REV="$linen_rev" \

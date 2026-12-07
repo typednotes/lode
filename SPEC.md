@@ -63,18 +63,29 @@
   sends the user's intent and the system's Lean declarations to a dedicated
   specification role. Lode checks and freezes the resulting dependent
   `System.Cell.Contract`, including the input, indexed result, effect row,
-  precondition, and postcondition. Lean identifiers can convey optional
+  precondition, and postcondition. Standalone inputs and results use closed
+  Lean domain types. If compilation rejects the draft, a separate formalization
+  repair call receives its source and bounded diagnostics. Repeating an
+  already rejected draft ends the run with that diagnostic.
+  Lean identifiers can convey optional
   implementation hints. Required approaches are expressed in the contract.
   Independent core and wire roles each receive the checked contract in a
   fresh request, with no tool access, user turns,
   project instructions, assistant history, or review feedback. The core returns
   its proof with each successful result. The adapter reconstructs witnesses
-  when decoding. Linen supplies the scaffold and executable wrapper.
+  when decoding. Each module compiles and undergoes audit independently. Its
+  repair role receives the frozen contract, the failed module, and its own
+  compiler diagnostics. Repairs preserve modules that already passed.
+  Linen supplies the scaffold and executable wrapper.
   Lode builds the candidate and checks its exported declarations for axioms
   outside Lean's standard foundations. A fresh reviewer compares the built
-  candidate to the intent. A rejected review restarts formalization within
-  the same run budget. Only an accepted candidate for the current intent is
-  published. The host checks session permissions for `init_cell`, `write_cell`,
+  candidate to the intent and supplies two to five executable examples with
+  expected results. Lode runs each example in a fresh working directory,
+  populates requested regular-file fixtures for a directory Cell, and
+  compares the worker's JSON-RPC result to the expectation. A rejected review
+  or a failed example restarts formalization within the same run budget. Only
+  an accepted and validated candidate for the current intent is published.
+  The host checks session permissions for `init_cell`, `write_cell`,
   `check`, and `publish` and preserves existing Git ignore rules. Conflicting
   scaffold files cause refusal before edits. Cell packaging consumes the
   published source snapshot and compiler evidence, with separate signing authority.
@@ -82,6 +93,9 @@
   Operators can change or disable it and select a nonnegative step count,
   unlimited steps, or a USD model token budget. The deadline gates new work
   and caps operation timeouts.
+  For a Cell role using the Responses API, a token-limited reply is discarded
+  and retried with a larger allowance up to the configured per-call limit.
+  A retry reuses only that role's original input and counts against its run budget.
   USD mode supports direct Responses API requests. Each main request and
   compaction counts the proposed input before sending and reserves its maximum
   output at the configured upper rates. Lode deducts reported token usage,

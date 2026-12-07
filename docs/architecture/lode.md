@@ -184,21 +184,27 @@ archive and content-addressed storage contract are open work.
 
 ### Shared cell package and invocation
 
-![The human spec reaches only formalization and final review. The checked Lean contract, including naming hints, feeds separate core and wire agents. Rejection restarts formalization.](figures/cell-authoring.svg)
+![The human spec reaches only formalization and final review. Compiler diagnostics feed a repair role and only the checked Lean contract feeds core and wire agents. Lode runs the reviewer's examples before publication.](figures/cell-authoring.svg)
 
 The `cell` session runs dedicated roles in fresh model requests. Formalization
 receives the human intent and `Lode.CellSystem`'s Lean declarations. It produces
 `Cell/Contract.lean` with the full dependent Linen contract, including
 preconditions, postconditions and the supported effect row. Names in the
 contract can suggest an implementation approach. Required approaches are
-expressed as formal constraints. Lode checks and freezes the contract before
-sending it independently to core and wire roles.
+expressed as formal constraints. A standalone boundary instantiates any
+generic domain helpers at concrete Lean types. Lode checks and freezes the
+contract before sending it independently to core and wire roles. A compiler
+rejection sends the Lean draft and diagnostics to a formalization repair role.
 Neither role receives the transcript, project instruction files, or model tools.
 The core and wire modules under `Cell/Implementation/` both depend directly on
-the contract. Linen's `System.Cell.Project` owns the locked Lake project and stdio
-worker. Lode builds in a temporary project and gives a separate reviewer the
-built candidate and human intent. A rejection restarts formalization within
-the same budget. Acceptance gates installation and publication of the sources.
+the contract. Lode checks each module independently and routes compiler failures
+to that module's repair role with the frozen contract, the rejected module, and
+its diagnostics. Linen's `System.Cell.Project` owns the locked Lake project and
+stdio worker. Lode builds in a temporary project and gives a separate reviewer the
+built candidate and human intent. The reviewer supplies examples with expected
+results, and Lode runs each one against the compiled worker in a fresh directory.
+Review acceptance and successful execution gate installation and publication.
+A mismatch restarts formalization within the same budget.
 [Cell authoring](../../Lode/CellAuthoring.lean),
 [cell example](../../Examples/cell/README.md).
 
