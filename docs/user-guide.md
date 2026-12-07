@@ -171,6 +171,7 @@ gets a fresh request. Only the formalization and final review roles receive
 your description. The core implementation and wire adapter receive the
 checked Lean contract. Lode restarts formalization if the reviewer rejects a
 candidate and uses the same run budget across attempts.
+[Cell authoring flowchart](architecture/lode.md#shared-cell-package-and-invocation).
 
 The published `Cell/Contract.lean` defines the typed interface and semantics.
 You can call the built worker with a line of JSON-RPC on stdin or package it

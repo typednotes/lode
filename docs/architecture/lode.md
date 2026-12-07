@@ -184,6 +184,8 @@ archive and content-addressed storage contract are open work.
 
 ### Shared cell package and invocation
 
+![The human spec reaches only formalization and final review. The checked Lean contract, including naming hints, feeds separate core and wire agents. Rejection restarts formalization.](figures/cell-authoring.svg)
+
 The `cell` session runs dedicated roles in fresh model requests. Formalization
 receives the human intent and `Lode.CellSystem`'s Lean declarations. It produces
 `Cell/Contract.lean` with the full dependent Linen contract, including
