@@ -6,16 +6,8 @@ namespace Lode.CellSystem
 open System.Cell
 open Control.Monad.Effect.FileSystem
 
-/-- The effect rows implemented by Linen's standard standalone worker. -/
-inductive Effects where
-  | pure
-  | currentDirectory
-  deriving Lean.FromJson
-
-/-- Interpret the worker's effect selection as a typed effect row. -/
-def Effects.row : Effects → List (Type → Type)
-  | .pure => []
-  | .currentDirectory => [CurrentDirectory]
+/-- The selected effect row from Linen's standalone worker contract. -/
+abbrev Effects := Standalone.Effects
 
 /-- Every part of the task must be represented by one of these Lean fields.
     `CurrentDirectory` grants access to the metadata of immediate entries. -/

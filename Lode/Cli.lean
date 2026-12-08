@@ -30,7 +30,7 @@ structure Options where
 def usage : String :=
   "Usage:\n" ++
   "  lode [serve] [--settings FILE]        Start the HTTP service\n" ++
-  "  lode run --repo PATH_OR_URL [--branch main] [--path DIR] [--agent build|plan|cell]\n" ++
+  "  lode run --repo PATH_OR_URL [--branch main] [--path DIR] [--agent build|plan|cell|cell-lean]\n" ++
   "  lode run --config FILE               Launch from a session-request JSON file\n" ++
   "  lode run --resume ID                 Continue a persisted session\n\n" ++
   "  lode output ID [--format cell|executable|git|source-package] [--output NEW_DIR]\n" ++
@@ -137,7 +137,7 @@ def Options.parse (args : List String) : Except String Options := do
   if let some path := opts.path then
     unless Validate.projectPath path do throw "--path: must be relative, of plain components"
   if let some agent := opts.agent then
-    unless (Prompt.agent? agent).isSome do throw "--agent: 'build', 'plan' or 'cell'"
+    unless (Prompt.agent? agent).isSome do throw "--agent: 'build', 'plan', 'cell' or 'cell-lean'"
   if let some id := opts.resume then
     unless Validate.sessionId id do throw "--resume: not a session id"
   return opts

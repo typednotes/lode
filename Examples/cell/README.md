@@ -36,6 +36,17 @@ Lean and Linen resources. It passes your request through the session. Lode
 reports the published commit and the launcher prints the worker path. Without
 `--output`, each run gets a new directory under `output/`.
 
+To implement a caller-owned interface directly, use the same `lode run`
+entry point in `cell-lean` mode and supply the complete Lean module on stdin.
+It must export `Cell.spec : System.Cell.Contract` or
+`Cell.signature : System.Cell.Signature`. Lode checks and freezes the module,
+then generates, reviews, and tests the implementation and codec. Each new
+message in a signature session supplies a complete replacement module.
+
+```sh
+lode run --repo ./project --path cells/stringify --agent cell-lean < Interface.lean
+```
+
 Each candidate normally takes four model calls. If Lean rejects the formal
 draft, a repair call uses the draft and diagnostics before implementation starts.
 A core or wire failure is repaired against the same checked contract.

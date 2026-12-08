@@ -7,8 +7,11 @@ Releases before 0.5.1 are described in their git tags and in `docs/release-*.md`
 
 ## [Unreleased]
 
+## [0.7.0] — 2026-12-08
+
 ### Added
 
+- Author adapter and standalone Cells directly from a checked, caller-supplied Lean contract.
 - Author standalone Cells that list and inspect their working-directory entries.
 - Add a `cell` session with a checked Lean specification handoff, isolated core
   and wire generation, and human-intent review before publication.
@@ -16,29 +19,6 @@ Releases before 0.5.1 are described in their git tags and in `docs/release-*.md`
   expected results before publication.
 - Default to a configurable one-hour run deadline. Allow per-run step caps or
   a configured USD token budget for direct Responses API calls.
-
-### Changed
-
-- Pin the scaffold, runner dependency and image cache to [Linen 5.3.0](https://github.com/typednotes/linen/releases/tag/v5.3.0).
-
-- Run the cell example with a plain-language specification from stdin and
-  GPT-6.2 Sol using `OPENAI_API_KEY` from `.env`. Lode formalizes the intent and builds
-  and reviews the generated project before publishing.
-
-### Fixed
-
-- Accept successful OpenAI Responses replies that carry `"error": null`.
-- Retry token-limited Cell replies up to the configured per-call cap without
-  replaying partial responses.
-- Use Lean compiler diagnostics to repair rejected Cell contracts and stop
-  when repair repeats a rejected draft.
-- Check and repair the core and wire adapter independently against the frozen
-  contract before building the Cell worker.
-
-## [0.7.0] — 2026-12-03
-
-### Added
-
 - Browser OAuth with PKCE and refresh for an operator-configured, bearer-compatible
   direct model endpoint, with a terminal launcher.
 - MCP Streamable HTTP for bounded JSON and finite SSE replies, with paginated
@@ -51,19 +31,30 @@ Releases before 0.5.1 are described in their git tags and in `docs/release-*.md`
 
 ### Changed
 
+- Pin the scaffold, runner dependency and image cache to [Linen 5.4.0](https://github.com/typednotes/linen/releases/tag/v5.4.0).
+- Run the cell example with a plain-language specification from stdin and
+  GPT-6.2 Sol using `OPENAI_API_KEY` from `.env`. Lode formalizes the intent and builds
+  and reviews the generated project before publishing.
 - Separate model transport, reply decoding and retries without changing provider behavior.
 - Run the repository's tests with Lean and Bash, without Python.
 - Consolidate runnable examples into a scripted addition-cell walkthrough.
+
+### Fixed
+
+- Accept successful OpenAI Responses replies that carry `"error": null`.
+- Retry token-limited Cell replies up to the configured per-call cap without
+  replaying partial responses.
+- Use Lean compiler diagnostics to repair rejected Cell contracts and stop
+  when repair repeats a rejected draft.
+- Check and repair the core and wire adapter independently against the frozen
+  contract before building the Cell worker.
+- Queue plain steering messages while a tool runs, without waiting for the
+  tool-policy lock.
 
 ### Removed
 
 - Retire the Python HTTP client, interactive graph demo, bundled SVG renderer,
   and separate container demo.
-
-### Fixed
-
-- Queue plain steering messages while a tool runs, without waiting for the
-  tool-policy lock.
 
 ## [0.6.2] — 2026-11-27
 

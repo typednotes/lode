@@ -89,6 +89,10 @@
   `check`, and `publish` and preserves existing Git ignore rules. Conflicting
   scaffold files cause refusal before edits. Cell packaging consumes the
   published source snapshot and compiler evidence, with separate signing authority.
+  In `cell-lean` mode the caller supplies the complete Lean module. It exports
+  `Cell.spec` or a bare `Cell.signature` that Linen promotes to a contract.
+  Lode checks and freezes the source before model calls. The implementation,
+  adapter, review, and executable examples use that checked interface.
 - **S12. Per-run limits.** The default monotonic run deadline is 3600 seconds.
   Operators can change or disable it and select a nonnegative step count,
   unlimited steps, or a USD model token budget. The deadline gates new work
