@@ -74,7 +74,7 @@ structure Config where
   /-- Pre-built packages: `{cache}/linen/{rev}`. -/
   packageCache : Option FilePath := none
   /-- What new projects should require. -/
-  linenRev : String := "8699cfee4bccf92beea3d347ab95db26cb58593b"
+  linenRev : String := "5ffc4fc4a20fd47abf48e06a75bf64b0f7735fd1"
   /-- The Lean toolchain for new projects. -/
   toolchain : String := "leanprover/lean4:v4.36.0"
   /-- The tools included in this executable. The session policy still gates them. -/
@@ -711,10 +711,23 @@ private def Session.cellAttempt (s : Session) (r : Run) (intent : String)
   let staged := { r.env with root, project := [], seed := do
     Workspace.seedCache s.cfg.packageCache root (← Budget.capTimeout r.env.deadline s.cfg.gitTimeoutMs) }
   let plan ← (monadLift (s.withCellPolicy [.initCell] (Tools.planCellScaffold staged)) : ExceptT Outcome IO _)
-  let some (formal, contract) ← s.checkCellDraft r staged {
-    initial := .specification intent, repair := .repairSpecification, audit := .contract
-    render := fun spec => ⟨"Cell/Contract.lean", spec.source⟩
-  } plan | return none
+  let supplied := r.agent.name == Prompt.cellLean.name
+  let (effects, contract) ← if supplied then do
+    s.append (.event "cell_contract_check" "" (← nowMs))
+    let contract := System.Cell.Project.providedContract intent
+    let checked ← (monadLift (s.withCellPolicy [.initCell, .writeCell, .check] do
+      Tools.writeCellFiles staged (plan ++ #[contract, CellAuthoring.Audit.contract.file])
+      Tools.check staged #["+Cell.Contract.Audit"]) : ExceptT Outcome IO _)
+    if let some stop ← s.cellStop r then throw stop
+    if checked.2 then throw (.failed checked.1)
+    pure (none, contract)
+  else do
+    let draft ← s.checkCellDraft r staged {
+      initial := .specification intent, repair := .repairSpecification, audit := .contract
+      render := fun spec => ⟨"Cell/Contract.lean", spec.source⟩
+    } plan
+    let some (formal, contract) := draft | return none
+    pure (some formal.effects, contract)
   let some (_, core) ← s.checkCellDraft r staged {
     initial := .implementation contract.content, repair := .repairImplementation contract.content
     audit := .core, render := CellAuthoring.Definition.core
@@ -729,12 +742,13 @@ private def Session.cellAttempt (s : Session) (r : Run) (intent : String)
     Tools.check staged #[System.Cell.Project.target]) : ExceptT Outcome IO _)
   if let some stop ← s.cellStop r then throw stop
   if checked.2 then throw (.failed s!"Cell worker failed to build with the checked modules.\n\n{checked.1}")
-  let review ← s.cellStep r (.review intent (reviewSources (plan ++ sources)))
+  let candidate := reviewSources (plan ++ sources)
+  let review ← s.cellStep r (if supplied then .reviewLean contract.content candidate else .review intent candidate)
   unless review.«matches» do
     s.append (.event "cell_review_rejected" review.reason (← nowMs))
     return none
   s.append (.event "cell_validation" "Running review examples against the compiled worker." (← nowMs))
-  let validated ← match review.probes formal.effects with
+  let validated ← match review.probes effects with
     | .error error => pure (.error error)
     | .ok probes => (monadLift (s.withCellPolicy [.check] (runCellProbes staged probes)) : ExceptT Outcome IO _)
   if let some stop ← s.cellStop r then throw stop
@@ -769,7 +783,11 @@ private def Session.cellLoop (s : Session) (r : Run) : IO Outcome := do
   repeat
     if let some stop ← s.cellStop r then return stop
     s.drainQueue
-    let intent ← s.cellIntent
+    let intent ← if r.agent.name == Prompt.cellLean.name then do
+      let entries ← s.entries.get
+      pure ((entries.toList.reverse.findSome? fun
+        | .user text _ => some text | _ => none).getD "")
+    else s.cellIntent
     let result ← IO.FS.withTempDir fun dir => do (s.cellAttempt r intent (← IO.FS.realPath dir)).run
     match result with
     | .error stop => return stop
@@ -791,7 +809,7 @@ def Session.runToEnd (s : Session) : IO Unit := do
       let spend ← match s.cfg.runLimit with
         | .usd pricing => pure (some { pricing, used := ← IO.mkRef 0 } : Option Budget.Spend)
         | _ => pure none
-      if agent.name == Prompt.cell.name then
+      if Prompt.isCell agent.name then
         s.cellLoop { agent, system := "", env, spend }
       else do
         let cr ← s.creds.get
@@ -944,8 +962,8 @@ def Session.updateAccess (s : Session) (fresh : CredentialSet := {})
         | .error e => return .error e
         | .ok bounded => pure (some bounded.context.bounds)
     if let some a := agent then
-      unless (Prompt.agent? a).isSome do return .error "message.agent: 'build', 'plan' or 'cell'"
-      if (a == Prompt.cell.name) != (m.agent == Prompt.cell.name) then
+      unless (Prompt.agent? a).isSome do return .error "message.agent: 'build', 'plan', 'cell' or 'cell-lean'"
+      if a != m.agent && (Prompt.isCell a || Prompt.isCell m.agent) then
         return .error "the cell authoring mode is selected at session launch"
       if ← s.running then return .error "the agent cannot change during a run"
     s.updateMeta fun mt =>

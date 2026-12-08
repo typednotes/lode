@@ -25,7 +25,7 @@ session request.
 
 ```toml
 toolchain = "leanprover/lean4:v4.36.0"
-linenRev = "8699cfee4bccf92beea3d347ab95db26cb58593b"
+linenRev = "5ffc4fc4a20fd47abf48e06a75bf64b0f7735fd1"
 port = 8080
 runTimeout = 3600
 
@@ -185,6 +185,11 @@ archive and content-addressed storage contract are open work.
 ### Shared cell package and invocation
 
 ![The human spec reaches only formalization and final review. Compiler diagnostics feed a repair role and only the checked Lean contract feeds core and wire agents. Lode runs the reviewer's examples before publication.](figures/cell-authoring.svg)
+
+The `cell-lean` session receives a complete Lean interface instead of a prose
+request. Linen supplies the worker entry for a bare signature. Lode checks the
+module before calling the implementation and codec roles. Those same roles
+also consume the formalized contract in the `cell` session.
 
 The `cell` session runs dedicated roles in fresh model requests. Formalization
 receives the human intent and `Lode.CellSystem`'s Lean declarations. It produces

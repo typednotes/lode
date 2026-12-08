@@ -14,7 +14,7 @@
   <a href="https://github.com/typednotes/lode/pkgs/container/lode"><img src="https://img.shields.io/badge/ghcr.io-typednotes%2Flode-blue?logo=docker" alt="Docker image"></a>
   <a href="https://github.com/typednotes/lode/tags"><img src="https://img.shields.io/github/v/tag/typednotes/lode?label=version&sort=semver" alt="Version"></a>
   <a href="https://lean-lang.org/"><img src="https://img.shields.io/badge/Lean-v4.36.0-blue" alt="Lean v4.36.0"></a>
-   <a href="https://github.com/typednotes/linen/commit/8699cfee4bccf92beea3d347ab95db26cb58593b"><img src="https://img.shields.io/badge/built%20on-linen%20v5.3.0-c9b896" alt="Built on Linen 5.3.0"></a>
+   <a href="https://github.com/typednotes/linen/commit/5ffc4fc4a20fd47abf48e06a75bf64b0f7735fd1"><img src="https://img.shields.io/badge/built%20on-linen%20v5.4.0-c9b896" alt="Built on Linen 5.4.0"></a>
    <a href="https://github.com/typednotes/liaison"><img src="https://img.shields.io/badge/speaks-liaison%20v0.6.0-0e6b6f" alt="Speaks liaison v0.6.0"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue.svg" alt="License: Apache 2.0"></a>
 </p>
@@ -417,7 +417,7 @@ the session request. See the [settings example](docs/architecture/lode.md#operat
 | `inputUsdPerMillion`, `outputUsdPerMillion` | `LODE_INPUT_USD_PER_MILLION`, `LODE_OUTPUT_USD_PER_MILLION` | Upper USD token rates required in USD mode |
 | `modelTimeout`, `gitTimeout`, `checkTimeout` | `LODE_MODEL_TIMEOUT`, `LODE_GIT_TIMEOUT`, `LODE_CHECK_TIMEOUT` | 600 / 600 / 1800 seconds |
 | `packageCache` | `LODE_PACKAGE_CACHE` | — |
-| `linenRev`, `toolchain` | `LODE_LINEN_REV`, `LODE_TOOLCHAIN` | `8699cfee4bccf92beea3d347ab95db26cb58593b` / `leanprover/lean4:v4.36.0` for new projects |
+| `linenRev`, `toolchain` | `LODE_LINEN_REV`, `LODE_TOOLCHAIN` | `5ffc4fc4a20fd47abf48e06a75bf64b0f7735fd1` / `leanprover/lean4:v4.36.0` for new projects |
 | `allowLocal` | `LODE_ALLOW_LOCAL` (`1` or `0`) | HTTP off, native stdio on |
 
 Supply `LODE_TOKEN`, `LODE_LUN_TOKEN`, `LODE_MODEL_API_KEY`,

@@ -54,13 +54,13 @@ structure Review where
   deriving FromJson
 
 /-- Check the example count and the file names and sizes before creating any fixtures. -/
-def Review.probes (review : Review) (effects : CellSystem.Effects) : Except String (Array Probe) := do
+def Review.probes (review : Review) (effects : Option CellSystem.Effects) : Except String (Array Probe) := do
   let probes := review.examples.getD #[]
   unless 2 ≤ probes.size && probes.size ≤ 5 do throw "expected two to five executable examples"
   let access : Control.Monad.Effect.FileSystem.DirectoryAccess := ⟨true, true, none⟩
   for probe in probes do
     let files := probe.files.getD #[]
-    if let .pure := effects then
+    if let some .pure := effects then
       unless files.isEmpty do throw "a pure Cell example cannot request directory fixtures"
     let names := files.toList.map (·.name)
     unless names.all access.allows && names.eraseDups.length == names.length do
@@ -197,6 +197,7 @@ inductive Request : Type → Type where
   | adapter (contract : String) : Request Definition
   | repairAdapter (contract source diagnostics : String) : Request Definition
   | review (intent : String) (candidate : String) : Request Review
+  | reviewLean (contract candidate : String) : Request Review
 
 /-- The progress event, fixed instructions and complete input for a fresh call. -/
 def Request.context : Request α → String × String × Array Message
@@ -212,6 +213,10 @@ def Request.context : Request α → String × String × Array Message
     ("cell_adapter_repair", adapterPrompt ++ moduleRepairInstructions,
       #[.user contract, .user source, .user diagnostics])
   | .review intent candidate => ("cell_review", reviewPrompt, #[.user intent, .user candidate])
+  | .reviewLean contract candidate =>
+    let instructions := reviewPrompt.replace "the user's intent" "the caller-owned Lean contract"
+      |>.replace "all of the intent" "the required interface"
+    ("cell_review", instructions, #[.user contract, .user candidate])
 
 private def indent (width : Nat) (source : String) : String :=
   let spaces := String.ofList (List.replicate width ' ')
@@ -240,7 +245,7 @@ def Definition.core (definition : Definition) : File :=
 
 /-- Render the adapter with the typed identities supplied by Lode. -/
 def Definition.wire (definition : Definition) (contractSource : String) : File :=
-  ⟨"Cell/Implementation/Wire.lean", "import Cell.Contract\n\nnamespace Cell\nopen Lean System.Cell\n\n" ++
+  ⟨"Cell/Implementation/Wire.lean", "import Cell.Contract\n\nnamespace Cell\nopen Lean System.Cell\nlocal notation \"signature\" => Cell.spec.signature\n\n" ++
     definition.definitions.getD "" ++ "\n\ndef codecs : IO (Codecs signature) := do\n" ++
     s!"  let contractRef : Ref .contract := ⟨← Digest.ofBytes {reprStr contractSource}.toUTF8⟩\n" ++
     s!"  let codecRef : Ref .codec := ⟨← Digest.ofBytes {reprStr (definition.definitions.getD "" ++ "\n" ++ definition.body)}.toUTF8⟩\n" ++
@@ -262,7 +267,9 @@ private def audit (imports target checks : String) : File :=
 /-- Render the audit used to check one module with the pinned compiler. -/
 def Audit.file : Audit → File
   | .contract => audit "import Cell.Contract" "Cell.spec"
-      "run_cmd Lode.CellAudit.checkContractSource\nrun_cmd Lode.CellAudit.checkDomain `Cell.spec\n"
+      ("example : System.Cell.Contract := Cell.spec\n" ++
+        "example : System.Cell.Standalone.Supported Cell.spec.signature.effects := inferInstance\n" ++
+        "run_cmd Lode.CellAudit.checkContractSource\nrun_cmd Lode.CellAudit.checkDomain `Cell.spec\n")
   | .core => audit "import Cell.Implementation.Core" "Cell.run"
       "run_cmd Lode.CellAudit.checkDomain `Cell.run\n"
   | .wire => audit "import Cell.Implementation.Wire" "Cell.codecs" ""

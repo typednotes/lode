@@ -816,7 +816,7 @@ defaultTargets = ["Demo"]
 [[require]]
 name = "linen"
 git = "https://github.com/typednotes/linen"
-rev = "8699cfee4bccf92beea3d347ab95db26cb58593b"
+rev = "5ffc4fc4a20fd47abf48e06a75bf64b0f7735fd1"
 
 [[lean_lib]]
 name = "Demo"

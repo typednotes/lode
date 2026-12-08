@@ -45,11 +45,18 @@ def plan : Agent :=
 /-- Standalone Cell authoring uses isolated model roles and host-owned operations. -/
 def cell : Agent := { name := "cell", tools := [], note := "" }
 
+/-- Author a Cell against a caller-owned Lean contract. -/
+def cellLean : Agent := { cell with name := "cell-lean" }
+
+/-- Identify the two isolated Cell authoring modes. -/
+def isCell (name : String) : Bool := name == cell.name || name == cellLean.name
+
 /-- The agent of a name. -/
 def agent? : String → Option Agent
   | "build" => some build
   | "plan" => some plan
   | "cell" => some cell
+  | "cell-lean" => some cellLean
   | _ => none
 
 -- ── The system prompt ───────────────────────────────────────────────────────

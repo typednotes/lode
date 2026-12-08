@@ -5,7 +5,7 @@ open System Lake DSL
 -- SHA-256) but none of its pkg-config libraries (no Postgres), so, like
 -- `lun`, it needs no extra link arguments.
 
-require linen from git "https://github.com/typednotes/linen" @ "8699cfee4bccf92beea3d347ab95db26cb58593b"
+require linen from git "https://github.com/typednotes/linen" @ "5ffc4fc4a20fd47abf48e06a75bf64b0f7735fd1"
 
 -- For `Liaison.Wire` only: liaison's wire format (`POST /v0/egress`), the
 -- module liaison's own server parses with. It is pure and imports none of
