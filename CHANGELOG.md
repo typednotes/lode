@@ -7,6 +7,8 @@ Releases before 0.5.1 are described in their git tags and in `docs/release-*.md`
 
 ## [Unreleased]
 
+- Pin Linen to its [5.4.0 release commit](https://github.com/typednotes/linen/tree/v5.4.0).
+
 ## [0.7.0] — 2026-12-08
 
 ### Added
