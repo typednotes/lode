@@ -5,7 +5,7 @@ open System Lake DSL
 -- SHA-256) but none of its pkg-config libraries (no Postgres), so, like
 -- `lun`, it needs no extra link arguments.
 
-require linen from git "https://github.com/typednotes/linen" @ "27c84c20b99f7b87b01a86c203c36e4f42323cee"
+require linen from git "https://github.com/typednotes/linen" @ "4ec06e009eb2fcebcf4073f4235f392e11516764"
 
 -- For `Liaison.Wire` only: liaison's wire format (`POST /v0/egress`), the
 -- module liaison's own server parses with. It is pure and imports none of
@@ -13,11 +13,13 @@ require linen from git "https://github.com/typednotes/linen" @ "27c84c20b99f7b87
 -- in lun).
 require liaison from git "https://github.com/typednotes/liaison" @ "v0.6.0"
 
--- Reuse Lun's execution projection/refresh witnesses, not a second policy model.
+-- Lode uses the execution projection and refresh witnesses from Lun.Session.
+-- The stateless Lun 0.6.0 server no longer ships that module; CI pins the
+-- running server independently of this library dependency.
 require lun from git "https://github.com/typednotes/lun" @ "291ae06d8f947140654091442ed28a7acfb0d037"
 
 package lode where
-  version := v!"0.7.1"
+  version := v!"0.8.0"
   testDriver := "LodeTest"
 
 @[default_target]

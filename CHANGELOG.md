@@ -7,6 +7,19 @@ Releases before 0.5.1 are described in their git tags and in `docs/release-*.md`
 
 ## [Unreleased]
 
+## [0.8.0] — 2026-12-09
+
+### Added
+
+- Author finite Observable Cells with typed emissions and delays, and wire
+  Observable Cells and stateful observers into Lun graphs.
+
+### Changed
+
+- Pin new Cell projects and the image cache to Linen 5.5.0.
+- Test writer calls against Lun 0.6.0, while retaining the Lun.Session
+  library dependency for execution-authority checks.
+
 ## [0.7.1] — 2026-12-08
 
 ### Changed

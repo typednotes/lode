@@ -74,7 +74,7 @@ structure Config where
   /-- Pre-built packages: `{cache}/linen/{rev}`. -/
   packageCache : Option FilePath := none
   /-- What new projects should require. -/
-  linenRev : String := "27c84c20b99f7b87b01a86c203c36e4f42323cee"
+  linenRev : String := "4ec06e009eb2fcebcf4073f4235f392e11516764"
   /-- The Lean toolchain for new projects. -/
   toolchain : String := "leanprover/lean4:v4.36.0"
   /-- The tools included in this executable. The session policy still gates them. -/

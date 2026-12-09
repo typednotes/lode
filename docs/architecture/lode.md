@@ -25,7 +25,7 @@ session request.
 
 ```toml
 toolchain = "leanprover/lean4:v4.36.0"
-linenRev = "27c84c20b99f7b87b01a86c203c36e4f42323cee"
+linenRev = "4ec06e009eb2fcebcf4073f4235f392e11516764"
 port = 8080
 runTimeout = 3600
 
