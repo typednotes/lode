@@ -89,11 +89,11 @@ LEAN
 fi
 lun_json() { # SIGNATURE-OF-DOUBLE
   jq -n --arg sig "$1" --argjson observable "$observable" '{open: ["Demo"],
-    functions: [{name: "double", module: "Demo.Math", function: "Demo.double", signature: $sig},
+     functions: ([{name: "double", module: "Demo.Math", function: "Demo.double", signature: $sig},
              {name: "add", module: "Demo.Math", function: "Demo.add", signature: "Nat → Nat → Eff [Trace.Trace] Nat"},
              {name: "pureAdd", module: "Demo.Math", function: "Demo.pureAdd", signature: "Nat → Nat → Eff [] Nat"},
-             {name: "seed", module: "Demo.Math", function: "Demo.seed", signature: "Unit → Eff [] Nat"}] + $observable.functions,
-     graphs: [{name: "main", program: "do\n  let x ← input \"x\" Nat\n  let s ← seed\n  let d ← double x\n  pureAdd d s"}] + $observable.graphs}'
+             {name: "seed", module: "Demo.Math", function: "Demo.seed", signature: "Unit → Eff [] Nat"}] + $observable.functions),
+     graphs: ([{name: "main", program: "do\n  let x ← input \"x\" Nat\n  let s ← seed\n  let d ← double x\n  pureAdd d s"}] + $observable.graphs)}'
 }
 lun_json "String → Eff [] Nat" > "$seed/lean/lun.json"   # wrong on purpose: lode fixes it
 (cd "$seed/lean" && lake update >/dev/null 2>&1)
@@ -133,9 +133,9 @@ script="$(jq -n --arg good "$good" --argjson observable "$observable" '[
   {calls: [{name: "write", arguments: {path: "lun.json", content: $good}},
            {name: "publish", arguments: {message: "Fix the signature of double"}}]},
   {calls: [{name: "lun_build", arguments: {}}]},
-  {calls: [{name: "lun_call", arguments: {kind: "function", name: "double", body: {input: 21}}},
+   {calls: ([{name: "lun_call", arguments: {kind: "function", name: "double", body: {input: 21}}},
            {name: "lun_call", arguments: {kind: "function", name: "add", body: {input: [1, 2]}}},
-            {name: "lun_call", arguments: {kind: "graph", name: "main", body: {inputs: {x: 5}}}}] + $observable.calls},
+            {name: "lun_call", arguments: {kind: "graph", name: "main", body: {inputs: {x: 5}}}}] + $observable.calls)},
   {text: "done"}]')"
 r="$(api POST /v0/sessions "$(jq -n --arg url "file://$work/remote.git" --argjson script "$script" \
   '{source: {url: $url, branch: "main", path: "lean"}, model: {api: "scripted", script: $script}, message: "Build it."}')")"
