@@ -7,6 +7,8 @@ Releases before 0.5.1 are described in their git tags and in `docs/release-*.md`
 
 ## [Unreleased]
 
+## [0.8.0] — 2026-12-09
+
 ### Added
 
 - Author finite Observable Cells with typed emissions and delays, and wire
