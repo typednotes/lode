@@ -18,8 +18,8 @@ here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/.." && pwd)"
 lun_dir="$(cd "${1:-$root/../lun}" && pwd)"
 linen="$(cd "${2:-$root/../linen}" && pwd)"
-if [[ "${LODE_TEST_COMPILER_FIXTURE:-}" != 1 && -f "$lun_dir/test/cell_compiler.py" ]]; then
-  exec env LODE_TEST_COMPILER_FIXTURE=1 python3 "$lun_dir/test/cell_compiler.py" -- bash "$0" "$lun_dir" "$linen"
+if [[ -z "${LUN_CELL_SIGNING_KEY:-}" && -f "$lun_dir/test/cell-compiler.sh" ]]; then
+  exec bash "$lun_dir/test/cell-compiler.sh" -- bash "$0" "$lun_dir" "$linen"
 fi
 (cd "$root" && lake build lode-test-fixture >/dev/null)
 free_port() { "$root/.lake/build/bin/lode-test-fixture" port; }
@@ -71,13 +71,29 @@ def seed : Unit → Eff [] Nat := fun _ => pure 10
 
 end Demo
 LEAN
+observable='{"functions":[],"graphs":[],"calls":[]}'
+if [[ -f "$linen/Linen/Control/Observable.lean" ]]; then
+  cat > "$seed/lean/Demo/Stream.lean" <<'LEAN'
+import Linen.Control.Observable
+
+/-- Emit a value and its successor as separate events. -/
+def Demo.emissions (n : Nat) : Control.Observable Nat := Control.Observable.ofList [n, n + 1]
+LEAN
+  printf 'import Demo.Stream\n' >> "$seed/lean/Demo.lean"
+  observable='{
+    "functions":[{"name":"emissions","module":"Demo.Stream","function":"Demo.emissions",
+      "signature":"Nat → Control.Observable Nat","observable":true,"outputType":"Nat"}],
+    "graphs":[{"name":"stream","program":"do\n  let x ← input \"x\" Nat\n  let value ← emissions x\n  double value"}],
+    "calls":[{"name":"lun_call","arguments":{"kind":"graph","name":"stream","body":{"inputs":{"x":5}}}}]
+  }'
+fi
 lun_json() { # SIGNATURE-OF-DOUBLE
-  jq -n --arg sig "$1" '{open: ["Demo"],
+  jq -n --arg sig "$1" --argjson observable "$observable" '{open: ["Demo"],
     functions: [{name: "double", module: "Demo.Math", function: "Demo.double", signature: $sig},
              {name: "add", module: "Demo.Math", function: "Demo.add", signature: "Nat → Nat → Eff [Trace.Trace] Nat"},
              {name: "pureAdd", module: "Demo.Math", function: "Demo.pureAdd", signature: "Nat → Nat → Eff [] Nat"},
-            {name: "seed", module: "Demo.Math", function: "Demo.seed", signature: "Unit → Eff [] Nat"}],
-    graphs: [{name: "main", program: "do\n  let x ← input \"x\" Nat\n  let s ← seed\n  let d ← double x\n  pureAdd d s"}]}'
+             {name: "seed", module: "Demo.Math", function: "Demo.seed", signature: "Unit → Eff [] Nat"}] + $observable.functions,
+     graphs: [{name: "main", program: "do\n  let x ← input \"x\" Nat\n  let s ← seed\n  let d ← double x\n  pureAdd d s"}] + $observable.graphs}'
 }
 lun_json "String → Eff [] Nat" > "$seed/lean/lun.json"   # wrong on purpose: lode fixes it
 (cd "$seed/lean" && lake update >/dev/null 2>&1)
@@ -112,14 +128,14 @@ api() {
 }
 
 good="$(lun_json "Nat → Eff [] Nat")"
-script="$(jq -n --arg good "$good" '[
+script="$(jq -n --arg good "$good" --argjson observable "$observable" '[
   {calls: [{name: "lun_build", arguments: {}}]},
   {calls: [{name: "write", arguments: {path: "lun.json", content: $good}},
            {name: "publish", arguments: {message: "Fix the signature of double"}}]},
   {calls: [{name: "lun_build", arguments: {}}]},
   {calls: [{name: "lun_call", arguments: {kind: "function", name: "double", body: {input: 21}}},
            {name: "lun_call", arguments: {kind: "function", name: "add", body: {input: [1, 2]}}},
-           {name: "lun_call", arguments: {kind: "graph", name: "main", body: {inputs: {x: 5}}}}]},
+            {name: "lun_call", arguments: {kind: "graph", name: "main", body: {inputs: {x: 5}}}}] + $observable.calls},
   {text: "done"}]')"
 r="$(api POST /v0/sessions "$(jq -n --arg url "file://$work/remote.git" --argjson script "$script" \
   '{source: {url: $url, branch: "main", path: "lean"}, model: {api: "scripted", script: $script}, message: "Build it."}')")"
@@ -146,6 +162,11 @@ jq -e '.[5] | .isError == true and (.content | fromjson | .error | test("permiss
 pass "lun_call cannot mint effect authority; a denied Trace is an error result"
 jq -e '.[6].content | fromjson | .nodes[-1].output == 20' <<<"$results" >/dev/null || fail "the graph: $(jq -c '.[6]' <<<"$results")"
 pass "lun_call calls functions and runs the graph"
+if [[ -f "$seed/lean/Demo/Stream.lean" ]]; then
+  jq -e '.[7].content | fromjson | [.changed[] | select(.function == "double") | .output] == [10, 12]' \
+    <<<"$results" >/dev/null || fail "the observable graph: $(jq -c '.[7]' <<<"$results")"
+  pass "lun_build and lun_call compose an Observable with a single-result Cell"
+fi
 r="$(api GET "/v0/sessions/$id")"
 jq -e '(.lastBuild | length) == 64' <<<"${r#* }" >/dev/null || fail "the status names the build"
 pass "the session records the build"

@@ -64,7 +64,10 @@
   specification role. Lode checks and freezes the resulting dependent
   `System.Cell.Contract`, including the input, indexed result, effect row,
   precondition, and postcondition. Standalone inputs and results use closed
-  Lean domain types. If compilation rejects the draft, a separate formalization
+  Lean domain types. With a Linen revision that supplies `Control.Observable`,
+  the typed result can describe a finite ordered stream under the same effect
+  contract; standalone examples check its serialized emissions and waits.
+  If compilation rejects the draft, a separate formalization
   repair call receives its source and bounded diagnostics. Repeating an
   already rejected draft ends the run with that diagnostic.
   Lean identifiers can convey optional

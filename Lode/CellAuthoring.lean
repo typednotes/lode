@@ -17,6 +17,7 @@ structure Formalization where
   effects : CellSystem.Effects
   requires : String
   ensures : String
+  observable : Option Bool := none
   deriving Lean.FromJson
 
 /-- Separate output formats for typed code and transport adapters. -/
@@ -92,7 +93,14 @@ private def formalizationInstructions : String :=
 "definitions" (supporting Lean domain definitions, or ""), "input" (Lean type),
 "output" (Lean function from input to result type), "effects" ("pure" or
 "currentDirectory"), "requires" (input predicate), and "ensures" (predicate of input
-and result). The JSON object is only a way of returning source fragments. Use standard
+and result). For a finite Observable Cell, add "observable": true. This imports
+Linen.Control.Observable. Use `fun _ => Control.Observable B` as the output when
+the element type B is input-independent. The postcondition must constrain the
+observable's ordered emissions, duplicates, empty cases and delays as required;
+they are represented by its `.instructions` of type
+`List (Control.Observable.Event B)` (`.emit value` or `.wait milliseconds`).
+An ordinary collection result is still a collection. The JSON object is only a
+way of returning source fragments. Use standard
 Lean domain types such as Int, String, lists, and domain records. Keep Lean.Json,
 Lean.JsonNumber, serialization classes, and arbitrary wire values out of the Lean
 declarations. Both the input and each result must be closed types in `Type`. You
@@ -145,6 +153,11 @@ Use ordinary Lean domain types and the declared effects. For a CurrentDirectory 
 Control.Monad.Effect.FileSystem.CurrentDirectory.entries returns immediate entries
 with name : String, kind : IO.FS.FileType, and sizeBytes : Nat. Use no comments,
 axioms, unsafe declarations or proof holes. Keep transport out of the core.
+If the result is `Control.Observable B`, `Control.Observable.ofList` emits a list
+in order, `delay milliseconds stream` delays it, `append` concatenates streams,
+and `do` notation (or `>>=`) concatenates an inner observable per emission.
+Build the observable with pure instructions; perform declared effects in the
+outer Eff. Return a proof about the observable described by the contract.
 "#
 
 /-- Adapter generation receives the same frozen contract, without the core or intent. -/
@@ -186,6 +199,9 @@ cases where the domain permits. For a directory Cell, each case starts in an emp
 working directory and can create "files" as an array of objects with "name" (a simple
 file name) and "sizeBytes" (a natural number). Choose fixtures with deterministic
 expected results. The host executes the examples and requires all results to match.
+For an Observable Cell the standalone call returns its finite instructions
+through the wire adapter. Check the serialized sequence including waits,
+duplicate emissions, and the empty stream when applicable.
 "#
 
 /-- Each role accepts only its phase inputs and has a dedicated response type. -/
@@ -230,7 +246,8 @@ def Formalization.source (spec : Formalization) : String := Id.run do
   let row := match spec.effects with
     | .pure => "[]"
     | .currentDirectory => "[Control.Monad.Effect.FileSystem.CurrentDirectory]"
-  return "import Linen.System.Cell\n\nnamespace Cell\nopen System.Cell\n\n" ++
+  let observableImport := if spec.observable.getD false then "import Linen.Control.Observable\n" else ""
+  return "import Linen.System.Cell\n" ++ observableImport ++ "\nnamespace Cell\nopen System.Cell\n\n" ++
     spec.definitions.getD "" ++ "\n\n" ++
     "abbrev shape : System.Cell.Signature where\n" ++ condition "Input" spec.input ++
     condition "Output" spec.output ++ s!"  effects := {row}\n\n" ++

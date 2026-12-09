@@ -7,6 +7,12 @@ build the `cell-worker` target. After Lode publishes the source, use the export
 workflow below to package the worker with compiler attestation and signing
 authority.
 
+With a Linen revision providing `Linen.Control.Observable`, a Cell may return
+an observable under its declared `Eff` row. The standalone worker returns its
+finite emission/wait description through the generated codec. In a Lun build
+session, declare an observable result with `observable:true` to route its
+emissions to downstream typed cells and let Lun schedule delays.
+
 A compiler with access to the signing key can build and package a worker
 from a published session. The target must implement Linen's positional
 JSON-RPC call protocol. Run this in the trusted compiler environment.

@@ -7,6 +7,11 @@ Releases before 0.5.1 are described in their git tags and in `docs/release-*.md`
 
 ## [Unreleased]
 
+### Added
+
+- Author finite Observable Cells with typed emissions and delays, and wire
+  Observable Cells and stateful observers into Lun graphs.
+
 ## [0.7.1] — 2026-12-08
 
 ### Changed
