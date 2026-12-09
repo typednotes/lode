@@ -13,8 +13,10 @@ require linen from git "https://github.com/typednotes/linen" @ "4ec06e009eb2fceb
 -- in lun).
 require liaison from git "https://github.com/typednotes/liaison" @ "v0.6.0"
 
--- Reuse Lun's execution projection/refresh witnesses, not a second policy model.
-require lun from git "https://github.com/typednotes/lun" @ "38184bd43f78eb9beaedf807ed5375a247db2bd9"
+-- Lode uses the execution projection and refresh witnesses from Lun.Session.
+-- The stateless Lun 0.6.0 server no longer ships that module; CI pins the
+-- running server independently of this library dependency.
+require lun from git "https://github.com/typednotes/lun" @ "291ae06d8f947140654091442ed28a7acfb0d037"
 
 package lode where
   version := v!"0.8.0"

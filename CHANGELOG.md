@@ -17,7 +17,8 @@ Releases before 0.5.1 are described in their git tags and in `docs/release-*.md`
 ### Changed
 
 - Pin new Cell projects and the image cache to Linen 5.5.0.
-- Pin the runtime dependency and end-to-end tests to Lun 0.6.0.
+- Test writer calls against Lun 0.6.0, while retaining the Lun.Session
+  library dependency for execution-authority checks.
 
 ## [0.7.1] — 2026-12-08
 
