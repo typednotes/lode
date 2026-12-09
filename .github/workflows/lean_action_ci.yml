@@ -42,7 +42,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: typednotes/lun
-          ref: ${{ vars.LUN_E2E_REF || 'b6cac20b730afc16f32436f4f638df72927c3ad7' }}
+          ref: ${{ vars.LUN_E2E_REF || '38184bd43f78eb9beaedf807ed5375a247db2bd9' }}
           path: lun
       - uses: actions/checkout@v7
         with:
