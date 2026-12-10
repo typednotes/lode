@@ -74,7 +74,7 @@ structure Config where
   /-- Pre-built packages: `{cache}/linen/{rev}`. -/
   packageCache : Option FilePath := none
   /-- What new projects should require. -/
-  linenRev : String := "4ec06e009eb2fcebcf4073f4235f392e11516764"
+  linenRev : String := "15d2922b96e9538a74a0f8d18e03d5a8b03a7841"
   /-- The Lean toolchain for new projects. -/
   toolchain : String := "leanprover/lean4:v4.36.0"
   /-- The tools included in this executable. The session policy still gates them. -/
@@ -714,7 +714,7 @@ private def Session.cellAttempt (s : Session) (r : Run) (intent : String)
   let supplied := r.agent.name == Prompt.cellLean.name
   let (effects, contract) ← if supplied then do
     s.append (.event "cell_contract_check" "" (← nowMs))
-    let contract := System.Cell.Project.providedContract intent
+    let contract ← CellAuthoring.providedContract intent
     let checked ← (monadLift (s.withCellPolicy [.initCell, .writeCell, .check] do
       Tools.writeCellFiles staged (plan ++ #[contract, CellAuthoring.Audit.contract.file])
       Tools.check staged #["+Cell.Contract.Audit"]) : ExceptT Outcome IO _)

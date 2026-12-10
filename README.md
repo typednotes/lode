@@ -14,7 +14,7 @@
   <a href="https://github.com/typednotes/lode/pkgs/container/lode"><img src="https://img.shields.io/badge/ghcr.io-typednotes%2Flode-blue?logo=docker" alt="Docker image"></a>
   <a href="https://github.com/typednotes/lode/tags"><img src="https://img.shields.io/github/v/tag/typednotes/lode?label=version&sort=semver" alt="Version"></a>
   <a href="https://lean-lang.org/"><img src="https://img.shields.io/badge/Lean-v4.36.0-blue" alt="Lean v4.36.0"></a>
-   <a href="https://github.com/typednotes/linen/commit/4ec06e009eb2fcebcf4073f4235f392e11516764"><img src="https://img.shields.io/badge/built%20on-linen%20v5.5.0-c9b896" alt="Built on Linen 5.5.0"></a>
+   <a href="https://github.com/typednotes/linen/tree/v6.0.0"><img src="https://img.shields.io/badge/built%20on-linen%20v6.0.0-c9b896" alt="Built on Linen 6.0.0"></a>
    <a href="https://github.com/typednotes/liaison"><img src="https://img.shields.io/badge/speaks-liaison%20v0.6.0-0e6b6f" alt="Speaks liaison v0.6.0"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue.svg" alt="License: Apache 2.0"></a>
 </p>
@@ -253,8 +253,8 @@ named Lake executable from a fresh snapshot. Source packages contain the
 tracked project subtree as `source.tar.gz`. Git output reports the published
 commit, with publication handled by the session's existing `publish` tool.
 
-Cell output builds and signs a Linen v2 worker with a compiler build record.
-To copy an existing signed package after verification, use `--package DIR
+Cell output builds and signs a Linen variant or a `.cell` release with a
+compiler build record. To copy an existing signed package after verification, use `--package PATH
 --admission admission.json`. [Compiler and admission records](docs/cell-output.md).
 
 ## How a session goes
@@ -417,7 +417,7 @@ the session request. See the [settings example](docs/architecture/lode.md#operat
 | `inputUsdPerMillion`, `outputUsdPerMillion` | `LODE_INPUT_USD_PER_MILLION`, `LODE_OUTPUT_USD_PER_MILLION` | Upper USD token rates required in USD mode |
 | `modelTimeout`, `gitTimeout`, `checkTimeout` | `LODE_MODEL_TIMEOUT`, `LODE_GIT_TIMEOUT`, `LODE_CHECK_TIMEOUT` | 600 / 600 / 1800 seconds |
 | `packageCache` | `LODE_PACKAGE_CACHE` | — |
-| `linenRev`, `toolchain` | `LODE_LINEN_REV`, `LODE_TOOLCHAIN` | `4ec06e009eb2fcebcf4073f4235f392e11516764` / `leanprover/lean4:v4.36.0` for new projects |
+| `linenRev`, `toolchain` | `LODE_LINEN_REV`, `LODE_TOOLCHAIN` | `15d2922b96e9538a74a0f8d18e03d5a8b03a7841` / `leanprover/lean4:v4.36.0` for new projects |
 | `allowLocal` | `LODE_ALLOW_LOCAL` (`1` or `0`) | HTTP off, native stdio on |
 
 Supply `LODE_TOKEN`, `LODE_LUN_TOKEN`, `LODE_MODEL_API_KEY`,
@@ -447,7 +447,7 @@ the image job checks out the verified SHA and uses `packages: write` to build
 and publish, without repeating the full CI suite on tags.
 
 The image carries the Lean toolchain and Linen
-(`LINEN_REF` uses the pinned Linen 5.5.0 release commit) pre-built in the package
+(`LINEN_REF` uses the pinned Linen 6.0.0 release commit) pre-built in the package
 cache, so a workspace locked to that revision does not rebuild linen.
 
 The Lode `0.4.2` release set used Lun `0.3.0`, Liaison `0.6.0` and

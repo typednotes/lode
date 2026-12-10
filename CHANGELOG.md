@@ -7,6 +7,18 @@ Releases before 0.5.1 are described in their git tags and in `docs/release-*.md`
 
 ## [Unreleased]
 
+## [0.9.0] — 2026-12-10
+
+### Changed
+
+- Use Linen 6.0.0 for Lode and newly scaffolded projects. Sign and export new
+  `.cell` releases, or verify and copy a release while preserving its targets
+  and attachments.
+
+### Fixed
+
+- Wrap caller-supplied bare Lean signatures on Linen 6.
+
 ## [0.8.0] — 2026-12-09
 
 ### Added

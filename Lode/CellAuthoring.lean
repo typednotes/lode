@@ -3,6 +3,7 @@ import Lode.CellSystem
 import Lode.Message
 import Linen.System.Cell.Project
 import Lean.Data.JsonRpc
+import Lean.Parser.Module
 
 namespace Lode.CellAuthoring
 
@@ -240,6 +241,15 @@ private def indent (width : Nat) (source : String) : String :=
 
 private def condition (name source : String) : String :=
   s!"  {name} := (\n{indent 4 source}\n  )\n"
+
+/-- Supply the elaborator used by Linen's generated bare-signature adapter.
+    Insert the import after the caller's module header, before any declarations. -/
+def providedContract (source : String) : IO File := do
+  let (_, parser, _) ← Lean.Parser.parseHeader (Lean.Parser.mkInputContext source "Cell/Contract.lean")
+  let header := (0 : String.Pos.Raw).extract source parser.pos
+  let newline := if header.isEmpty || header.endsWith "\n" then "" else "\n"
+  let body := parser.pos.extract source ⟨source.utf8ByteSize⟩
+  return System.Cell.Project.providedContract (header ++ newline ++ "import Lean.Elab.Command\n" ++ body)
 
 /-- Render the frozen semantic interface with the host's fixed effect selection. -/
 def Formalization.source (spec : Formalization) : String := Id.run do
