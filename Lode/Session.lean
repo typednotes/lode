@@ -714,7 +714,7 @@ private def Session.cellAttempt (s : Session) (r : Run) (intent : String)
   let supplied := r.agent.name == Prompt.cellLean.name
   let (effects, contract) ← if supplied then do
     s.append (.event "cell_contract_check" "" (← nowMs))
-    let contract := System.Cell.Project.providedContract intent
+    let contract ← CellAuthoring.providedContract intent
     let checked ← (monadLift (s.withCellPolicy [.initCell, .writeCell, .check] do
       Tools.writeCellFiles staged (plan ++ #[contract, CellAuthoring.Audit.contract.file])
       Tools.check staged #["+Cell.Contract.Audit"]) : ExceptT Outcome IO _)

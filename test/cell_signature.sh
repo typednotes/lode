@@ -36,7 +36,10 @@ grep -q '^\[lode\] cell_contract_check$' "$work/log"
 grep -q '^\[lode\] cell_published:' "$work/log"
 expect_failure grep -q '^\[lode\] cell_specification' "$work/log"
 lines=$(wc -l < "$work/signature.lean" | tr -d '[:space:]')
-git -C "$work/repo.git" show main:project/Cell/Contract.lean | head -n "$lines" | cmp - "$work/signature.lean"
+git -C "$work/repo.git" show main:project/Cell/Contract.lean > "$work/published.lean"
+grep -qx 'import Lean.Elab.Command' "$work/published.lean"
+sed '/^import Lean\.Elab\.Command$/d' "$work/published.lean" |
+  head -n "$lines" | cmp - "$work/signature.lean"
 printf 'PASS: caller-owned bare Lean signature generated an executable adapter in three calls\n'
 
 if [[ -f "$linen/Linen/Control/Observable.lean" ]]; then
