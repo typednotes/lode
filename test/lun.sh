@@ -115,7 +115,15 @@ LODE_WORKDIR="$work/lode" LODE_PORT="$port" LODE_ALLOW_LOCAL=1 LODE_TOKEN=secret
   LODE_LUN_URL="http://127.0.0.1:$lun_port" LODE_LUN_TOKEN=luntoken \
   "$root/.lake/build/bin/lode" >"$work/lode.log" 2>&1 &
 lode_pid=$!
-trap 'kill $lode_pid $lun_pid 2>/dev/null || true' EXIT
+cleanup() {
+  local status=$?
+  kill "$lode_pid" "$lun_pid" 2>/dev/null || true
+  wait "$lode_pid" "$lun_pid" 2>/dev/null || true
+  if [[ "$status" == 0 && -z "${LODE_E2E_KEEP:-}" ]]; then
+    rm -rf "$work"
+  fi
+}
+trap cleanup EXIT
 for _ in $(seq 50); do curl -sf "$base/_health" >/dev/null && curl -sf "http://127.0.0.1:$lun_port/_health" >/dev/null && break; sleep 0.2; done
 curl -sf "$base/_health" >/dev/null || fail "lode did not start"
 pass "lode and lun are up"
@@ -172,4 +180,4 @@ jq -e '(.lastBuild | length) == 64' <<<"${r#* }" >/dev/null || fail "the status 
 pass "the session records the build"
 
 echo "all passed"
-[ -n "${LODE_E2E_KEEP:-}" ] && echo "(kept $work)" || rm -rf "$work"
+if [[ -n "${LODE_E2E_KEEP:-}" ]]; then echo "(kept $work)"; fi

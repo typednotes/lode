@@ -35,10 +35,10 @@ def main (catalog : Except String Extension.Catalog) (args : List String) : IO U
       IO.print Lode.Cli.usage
       return 0
     | ["cell", "package", build, worker, dest, "--key", fingerprint] =>
-      let (path, pin) ← Output.inNewDirectory ⟨dest⟩ fun stage =>
+      let (path, exported) ← Output.inNewDirectory ⟨dest⟩ fun stage =>
         CellPackage.pack ⟨build⟩ stage fingerprint (pure ⟨worker⟩)
-      IO.println (Lean.Json.mkObj [("path", .str path.toString),
-        ("pin", .str pin)]).compress
+      IO.println (Lean.Json.mkObj [("path", .str (exported.path path).toString),
+        ("pin", .str exported.pin.digest.hex)]).compress
       return 0
     | "output" :: id :: rest =>
       match Lode.Cli.OutputOptions.parse id rest with

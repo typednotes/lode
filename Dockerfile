@@ -7,7 +7,7 @@
 # linen's FFI), read from linen's own list at LINEN_REF.
 #
 #   podman build -t lode .
-#   podman build --build-arg LINEN_REF=4ec06e009eb2fcebcf4073f4235f392e11516764 -t lode .
+#   podman build --build-arg LINEN_REF=15d2922b96e9538a74a0f8d18e03d5a8b03a7841 -t lode .
 #
 # LINEN_REF is the linen version pre-built into the package cache and the
 # one new projects are told to require (LODE_LINEN_REV). A workspace whose
@@ -15,7 +15,7 @@
 # its linen from scratch (slow, but correct).
 
 FROM docker.io/library/ubuntu:24.04 AS base
-ARG LINEN_REF=4ec06e009eb2fcebcf4073f4235f392e11516764
+ARG LINEN_REF=15d2922b96e9538a74a0f8d18e03d5a8b03a7841
 # linen's native build dependencies, from linen's own list at LINEN_REF
 # (`ci/native-deps/apt.txt`), plus tar, gzip, bash and OpenPGP tooling.
 ADD https://raw.githubusercontent.com/typednotes/linen/${LINEN_REF}/ci/native-deps/apt.txt /tmp/linen-apt.txt

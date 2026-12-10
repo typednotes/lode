@@ -33,7 +33,10 @@ jq -n --arg url "$url" --rawfile content "$fixture" '{
   ]}
 }' >"$work/request.json"
 
-lode() { without_lode_env env LODE_WORKDIR="$work/state" "$built_lode" "$@"; }
+lode() (
+  cd "$work"
+  without_lode_env env LODE_WORKDIR="$work/state" "$built_lode" "$@"
+)
 printf 'Publish a program that adds two numbers.\n' | lode run --config "$work/request.json"
 sessions=("$work"/state/sessions/*)
 session="${sessions[0]##*/}"
@@ -89,7 +92,37 @@ jq -e '.version == 2' "$verified/manifest.json" >/dev/null
 cp "$verified/worker" "$work/native-worker"
 chmod 700 "$work/native-worker"
 printf '%s\n' '{"jsonrpc":"2.0","method":"call","id":7,"params":[9,4]}' |
-  "$work/native-worker" | jq -e '.result == 13' >/dev/null
+"$work/native-worker" | jq -e '.result == 13' >/dev/null
+records="$work/records"
+mkdir "$records" "$work/release-source"
+tar -xzf "$archive" -C "$work/release-source"
+printf '%s' '{"intent":"Add two natural numbers"}' >"$records/intent.json"
+printf '%s' '{"effects":[]}' >"$records/constraints.json"
+printf '%s' '{"signature":"Nat → Nat → Nat"}' >"$records/contract.json"
+printf '%s\n' 'Nat → Nat → Nat' >"$records/system-spec.lean"
+jq --arg intent "$(sha256 "$records/intent.json")" \
+  --arg constraints "$(sha256 "$records/constraints.json")" \
+  --arg contract "$(sha256 "$records/contract.json")" '
+  .revision |= (.intentSha256 = $intent | .constraintsSha256 = $constraints | .contractSha256 = $contract) |
+  .archive = {release:{name:"math.add",version:"1.0.0"},records:"records",keyring:"public.gpg",source:"release-source"}
+' "$work/build.json" >"$work/archive-build.json"
+export_session --target add --build-record "$work/archive-build.json" --key "$fingerprint" \
+  --output "$work/release" >"$work/release.json"
+release="$(jq -er .path "$work/release.json")"
+release_pin="$(jq -er .manifestPin "$work/release.json")"
+[[ "$release" == "$work/release/worker.cell" ]]
+unzip -p "$release" manifest.toml | grep -q 'math.add'
+unzip -p "$release" system-spec.lean | cmp "$records/system-spec.lean" -
+unzip -Z1 "$release" | grep -qx 'source.bundle'
+jq --arg pin "$release_pin" '{ $pin, runtime, keyring: "public.gpg" }' "$work/archive-build.json" >"$work/release-admission.json"
+copied="$(export_session --package "$release" --admission "$work/release-admission.json" \
+  --output "$work/verified-release" | jq -er --arg pin "$release_pin" 'select(.manifestPin == $pin).path')"
+cmp "$release" "$copied"
+jq '.runtime.codecSha256 = ("0" * 64)' "$work/release-admission.json" >"$work/wrong-runtime.json"
+expect_failure export_session --package "$release" --admission "$work/wrong-runtime.json" \
+  --output "$work/rejected-release"
+[[ ! -e "$work/rejected-release" ]]
+
 printf 'changed' >"$package/worker"
 expect_failure admit --output "$work/bad"
 [[ ! -e "$work/bad" ]]

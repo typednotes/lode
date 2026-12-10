@@ -36,7 +36,7 @@ def usage : String :=
   "  lode output ID [--format cell|executable|git|source-package] [--output NEW_DIR]\n" ++
   "      Default: cell, output/<format>/<session>. Build a signed cell with\n" ++
   "      --target NAME --build-record FILE --key FINGERPRINT, or verify a package\n" ++
-  "      with --package DIR --admission FILE.\n" ++
+  "      with --package PATH --admission FILE (a release .cell or variant directory).\n" ++
   "      Executables require --target NAME. Git returns immutable coordinates as JSON.\n" ++
   "      Example: lode output ID --format source-package --output output/release-source\n\n" ++
   "  lode oauth BASE_URL ID [--open]       Start model OAuth using LODE_TOKEN\n" ++
@@ -47,7 +47,7 @@ def usage : String :=
   "  lode cell sign MANIFEST ARTIFACT --key FINGERPRINT\n" ++
   "  lode cell verify MANIFEST ARTIFACT [--signature FILE --keyring FILE]\n\n" ++
   "  lode cell package BUILD_JSON WORKER NEW_DIR --key FINGERPRINT\n" ++
-  "      Package a checked compiler worker in Linen's v2 format.\n\n" ++
+  "      Sign a compiler variant. An archive record emits worker.cell in NEW_DIR.\n\n" ++
   "run reads one UTF-8 task from stdin through EOF (at most 1 MB).\n" ++
   "Assistant answers go to stdout; progress and tool results go to stderr.\n" ++
   "Exit codes: 0 finished, 1 run/setup failure, 2 invalid arguments/stdin.\n" ++

@@ -82,7 +82,7 @@ private def executable (s : Session) (m : Meta) (target : String) (dest : FilePa
       throw (IO.userError "Lake executable target must produce a regular file inside the build snapshot")
     discard <| command "cp" #["-p", actual.toString, (dest / target).toString] temp 30000
 
-private def cell (s : Session) (m : Meta) (input : CellInput) (dest : FilePath) : IO String := do
+private def cell (s : Session) (m : Meta) (input : CellInput) (dest : FilePath) : IO CellPackage.Export := do
   let pin : CellPackage.SourcePin := ⟨m.source.repo.cloneUrl, m.workspace.remoteHead, m.source.path⟩
   match input with
   | .admitted package admission =>
@@ -136,8 +136,8 @@ def write (s : Session) (request : Request) (destination : FilePath) : IO Result
         let (path, ()) ← inNewDirectory destination (executable s m target)
         pure (.executable, some (path / target), none)
       | .cell input => do
-        let (path, pin) ← inNewDirectory destination (cell s m input)
-        pure (.cell, some path, some pin)
+        let (path, exported) ← inNewDirectory destination (cell s m input)
+        pure (.cell, some (exported.path path), some exported.pin.digest.hex)
     return {
       format := format.name
       repository := m.source.repo.cloneUrl

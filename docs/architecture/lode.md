@@ -25,7 +25,7 @@ session request.
 
 ```toml
 toolchain = "leanprover/lean4:v4.36.0"
-linenRev = "4ec06e009eb2fcebcf4073f4235f392e11516764"
+linenRev = "15d2922b96e9538a74a0f8d18e03d5a8b03a7841"
 port = 8080
 runTimeout = 3600
 
@@ -177,8 +177,8 @@ tar -czf cell.tgz manifest.json manifest.asc cell.payload
 
 The signed identity is a producer declaration. Lun still needs to attest
 the checked source and compiled payload, verify the signature and ABI at
-admission, and enforce fresh authority for each run. The shared transport
-archive and content-addressed storage contract are open work.
+admission, and enforce fresh authority for each run. The shared release
+transport is the [Linen `.cell` archive](../cell-output.md).
 [`Lode/Cell.lean`](../../Lode/Cell.lean),
 [GnuPG signature verification](https://www.gnupg.org/documentation/manuals/gnupg/gpgv.html).
 

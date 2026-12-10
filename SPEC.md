@@ -52,9 +52,12 @@
   are producer declarations. Compilation, admission and loading are Lun responsibilities.
 - **S10. Session exports.** An explicit export from a ready idle session uses
   the recorded remote commit and matching local Git tree. Pending edits are
-  refused. The default format builds and signs a Linen v2 cell using
-  an operator's compiler record, or admits an existing package using
-  independent trust inputs. Its source must match the session.
+  refused. The default format builds and signs a Linen variant from an
+  operator's compiler record or emits a `.cell` when the record includes
+  release inputs. It can also admit a variant directory or transfer an
+  entire signed release byte-for-byte after verification. The selected
+  variant's source must match the session and its runtime must match the
+  independent admission profile.
   Executable export builds the selected Lake target in a fresh snapshot.
   Git output returns immutable coordinates. Source package output is a gzip
   archive of the tracked project tree. Files are staged before publication to
