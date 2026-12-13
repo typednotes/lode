@@ -25,7 +25,7 @@ session request.
 
 ```toml
 toolchain = "leanprover/lean4:v4.36.0"
-linenRev = "15d2922b96e9538a74a0f8d18e03d5a8b03a7841"
+linenRev = "6529956db08f4c0d43e92b03dad3fee27d947791"
 port = 8080
 runTimeout = 3600
 
@@ -206,8 +206,10 @@ the contract. Lode checks each module independently and routes compiler failures
 to that module's repair role with the frozen contract, the rejected module, and
 its diagnostics. Linen's `System.Cell.Project` owns the locked Lake project and
 stdio worker. Lode builds in a temporary project and gives a separate reviewer the
-built candidate and human intent. The reviewer supplies examples with expected
-results, and Lode runs each one against the compiled worker in a fresh directory.
+built candidate and human intent. The reviewer supplies examples with exact
+results or finite sets of allowed random results. Lode runs each example
+against the compiled worker in a fresh directory. For a scheduled source, a
+probe supplies a clock and cursor; it verifies one turn without sleeping.
 Review acceptance and successful execution gate installation and publication.
 A mismatch restarts formalization within the same budget.
 [Cell authoring](../../Lode/CellAuthoring.lean),

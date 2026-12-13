@@ -33,5 +33,18 @@ private def renderedContract (reply : Json) : Option String :=
 #guard (renderedContract formalization).any (·.startsWith "import Linen.System.Cell\n\n")
 #guard (renderedContract (formalization.setObjVal! "observable" (.bool true))).any
   (·.startsWith "import Linen.System.Cell\nimport Linen.Control.Observable\n")
+#guard (renderedContract ((formalization.setObjVal! "scheduled" (.bool true))
+  |>.setObjVal! "effects" (.str "random"))).any
+  (·.startsWith "import Linen.System.Cell\nimport Linen.Control.Observable\nimport Linen.Control.Monad.Effect.Random\n")
+
+open CellAuthoring in
+private def randomProbe : Probe := {params := #[], expected := .oneOf #["one", "two"], files := none}
+
+#guard (randomProbe.checkResponse "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":\"two\"}").isOk
+#guard (randomProbe.checkResponse "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":\"three\"}").isOk == false
+#guard (CellAuthoring.Review.probes {«matches» := true, reason := "", examples := some #[randomProbe, randomProbe]}
+  (some .pure)).isOk == false
+#guard (Lean.Json.parse "{\"params\":[],\"expected\":null,\"expectedOneOf\":[null]}" >>=
+  Lean.fromJson? (α := CellAuthoring.Probe)).isOk == false
 
 end LodeTests.Misc
