@@ -7,6 +7,8 @@ Releases before 0.5.1 are described in their git tags and in `docs/release-*.md`
 
 ## [Unreleased]
 
+## [0.10.0] — 2026-12-14
+
 ### Added
 
 - Root `run.sh` menu and `run.toml` defaults for local builds, tests and examples.
