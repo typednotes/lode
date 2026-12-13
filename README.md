@@ -133,6 +133,21 @@ derive a Lean signature, implementation and JSON codecs. Linen supplies the
 project and worker wrapper. Lode builds and publishes the result to local Git
 using `OPENAI_API_KEY` from `.env` for its model calls.
 
+### Project launcher
+
+Run `./run.sh` to pick a build, test, or example with the arrow keys. Press
+Enter on the highlighted default, or use `./run.sh --no-prompt test` to take
+the default directly. `./run.sh examples --help` lists each example and its
+command, and `./run.sh --dry-run build` previews the command.
+
+Edit [`run.toml`](run.toml) to change each task's `default`. The catalog uses
+`[build]`, `[test]`, and `[examples]` tables with bare keys and single-line
+quoted values (`target = 'command'` or `default = "target"`). Use single
+quotes for commands with backslashes or double quotes. Inline comments
+describe targets in help. An explicit target overrides the configured
+default. The launcher prints the Bash command, runs it from the repository
+root, and forwards arguments after `--` to the final command.
+
 ### Build
 
 ```sh

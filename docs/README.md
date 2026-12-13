@@ -4,6 +4,7 @@
 
 - [Illustrated user guide](user-guide.md)
 - [Local testing](local-testing.md)
+- [Project launcher for builds, tests and examples](../README.md#project-launcher)
 - [Operator settings, credentials and compiled extensions](architecture/lode.md)
 - [Repository README and API](../README.md)
 - [Generate and run a cell](../Examples/cell/README.md)

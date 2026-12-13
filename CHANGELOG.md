@@ -7,6 +7,10 @@ Releases before 0.5.1 are described in their git tags and in `docs/release-*.md`
 
 ## [Unreleased]
 
+### Added
+
+- Root `run.sh` menu and `run.toml` defaults for local builds, tests and examples.
+
 ## [0.9.0] — 2026-12-10
 
 ### Changed

@@ -1,0 +1,20 @@
+# Project tasks. Use single-line literal strings. Inline comments appear in help.
+# With a terminal, Enter accepts the highlighted default; scripts use it directly.
+[build]
+default = 'strict'
+strict = 'lake build --wfail' # Build the library and Lode executable.
+binary = 'lake build lode' # Build only the executable and its dependencies.
+
+[test]
+default = 'lean'
+lean = 'lake test' # Lean guards.
+integration = 'bash test/run.sh' # Offline Bash and Lean integrations.
+release-gate = 'bash ci/test-require-main-ci.sh' # Offline release gate regressions.
+lun = 'bash test/lun.sh' # Real Lun, defaulting to the sibling Lun and Linen checkouts.
+pi = 'bash test/run.sh --pi' # Optional protocol comparison with a locally installed Pi.
+lint = 'lake lint --builtin-only' # Built-in Lean lint checks.
+
+[examples]
+default = 'scripted'
+scripted = 'lake build --wfail lode lode-test-fixture && bash test/cli.sh' # Offline local Git walkthrough with a scripted model.
+cell = 'lake build lode && bash Examples/cell/run.sh' # Read a specification from stdin; makes paid OpenAI calls with the configured key.

@@ -26,6 +26,7 @@ case "${1:-}" in
   '') [[ $# == 0 ]] || { usage >&2; exit 2; } ;;
   *) usage >&2; exit 2 ;;
 esac
+bash test/project-runner.sh
 lake build --wfail lode lode-test-fixture
 for suite in e2e cli settings automatic lsp output cell_artifact cell_project cell_signature liaison native; do
   printf '\n== %s ==\n' "$suite"

@@ -111,6 +111,12 @@
   output at the configured upper rates. Lode deducts reported token usage,
   treats every input token at the upper rate, and stops on a failed or
   unaccountable completion. The next user run starts a fresh budget.
+- **S13. Project launcher.** Root `run.sh` selects a command from `run.toml`.
+  Missing choices open a menu on a capable terminal; scripts use an explicit
+  task and the configured target default or specify their own target. Help
+  and dry runs do not execute commands. Invocations print the resolved command
+  to stderr before running it from the project root, preserve arguments
+  supplied after `--`, and return the command's exit status.
 
 The [architecture](docs/architecture/lode.md) describes the boundaries with
 Liaison, Lun and Typednotes. Pure guards live in
