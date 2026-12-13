@@ -10,15 +10,19 @@ namespace Lode.CellAuthoring
 open System.Cell.Project
 open Lean (Json FromJson fromJson? toJson)
 
+/-- The standard standalone effect selections supported by the authoring protocol. -/
+abbrev Effects := CellSystem.Effects
+
 /-- The host constructs the Linen contract from these elaborated Lean terms. -/
 structure Formalization where
   definitions : Option String := none
   input : String
   output : String
-  effects : CellSystem.Effects
+  effects : Effects
   requires : String
   ensures : String
   observable : Option Bool := none
+  scheduled : Option Bool := none
   deriving Lean.FromJson
 
 /-- Separate output formats for typed code and transport adapters. -/
@@ -33,16 +37,25 @@ structure ProbeFile where
   sizeBytes : Nat
   deriving FromJson
 
+/-- An independently determined result, or the finite set of outcomes allowed
+    by a nondeterministic probe. -/
+inductive Expected where
+  | exact (value : Json)
+  | oneOf (values : Array Json)
+
 /-- Positional arguments and an independently determined result for the built worker. -/
 structure Probe where
   params : Array Json
-  expected : Json
+  expected : Expected
   files : Option (Array ProbeFile)
 
 instance : FromJson Probe where
   fromJson? json := do
     let params ← json.getObjValAs? (Array Json) "params"
-    let expected ← json.getObjVal? "expected"
+    let expected : Expected ← match json.getObjVal? "expected", json.getObjVal? "expectedOneOf" with
+      | .ok value, .error _ => pure (.exact value)
+      | .error _, .ok values => pure (.oneOf (← fromJson? values))
+      | _, _ => throw "a probe needs exactly one of expected and expectedOneOf"
     let files ← match json.getObjVal? "files" with
       | .ok value => fromJson? (α := Option (Array ProbeFile)) value
       | .error _ => pure none
@@ -56,7 +69,7 @@ structure Review where
   deriving FromJson
 
 /-- Check the example count and the file names and sizes before creating any fixtures. -/
-def Review.probes (review : Review) (effects : Option CellSystem.Effects) : Except String (Array Probe) := do
+def Review.probes (review : Review) (effects : Option Effects) : Except String (Array Probe) := do
   let probes := review.examples.getD #[]
   unless 2 ≤ probes.size && probes.size ≤ 5 do throw "expected two to five executable examples"
   let access : Control.Monad.Effect.FileSystem.DirectoryAccess := ⟨true, true, none⟩
@@ -64,6 +77,15 @@ def Review.probes (review : Review) (effects : Option CellSystem.Effects) : Exce
     let files := probe.files.getD #[]
     if let some .pure := effects then
       unless files.isEmpty do throw "a pure Cell example cannot request directory fixtures"
+    if let some .random := effects then
+      unless files.isEmpty do throw "a random Cell example cannot request directory fixtures"
+    if let .oneOf values := probe.expected then
+      match effects with
+      | some .pure | some .currentDirectory =>
+        throw "expectedOneOf requires a nondeterministic Cell"
+      | _ =>
+        unless 1 ≤ values.size && values.size ≤ 32 do
+          throw "expectedOneOf requires one to 32 allowed results"
     let names := files.toList.map (·.name)
     unless names.all access.allows && names.eraseDups.length == names.length do
       throw "directory fixtures require distinct names with no path components"
@@ -84,23 +106,41 @@ def Probe.checkResponse (probe : Probe) (stdout : String) : Except String Unit :
   match reply with
   | .response id result =>
     unless id == 1 do throw "worker returned the wrong request id"
-    unless result == probe.expected do
-      throw s!"expected {probe.expected.compress}, got {result.compress}"
+    match probe.expected with
+    | .exact value =>
+      unless result == value do throw s!"expected {value.compress}, got {result.compress}"
+    | .oneOf values =>
+      unless values.contains result do throw s!"result is not in expectedOneOf: {result.compress}"
   | .responseError _ code message _ => throw s!"worker returned error {(toJson code).compress}: {message}"
   | _ => throw "worker did not return a response"
 
 private def formalizationInstructions : String :=
   r#"Return a JSON object with fields
 "definitions" (supporting Lean domain definitions, or ""), "input" (Lean type),
-"output" (Lean function from input to result type), "effects" ("pure" or
-"currentDirectory"), "requires" (input predicate), and "ensures" (predicate of input
+"output" (Lean function from input to result type), "effects" ("pure",
+"currentDirectory", or "random"), "requires" (input predicate), and "ensures" (predicate of input
 and result). For a finite Observable Cell, add "observable": true. This imports
 Linen.Control.Observable. Use `fun _ => Control.Observable B` as the output when
 the element type B is input-independent. The postcondition must constrain the
 observable's ordered emissions, duplicates, empty cases and delays as required;
 they are represented by its `.instructions` of type
 `List (Control.Observable.Event B)` (`.emit value` or `.wait milliseconds`).
-An ordinary collection result is still a collection. The JSON object is only a
+For an indefinite source add "scheduled": true instead. Its input includes the
+ordinary input (if any), the caller's monotonic clock `Nat` in milliseconds, and
+a `Control.Observable.Cursor S` (`.start` or `.resume state`). Each call returns
+a `Control.Observable.Step B S` with `values : List B`, `state : S`, and a
+strictly future `nextCallAt : Nat`. The caller waits, feeds the state back on the
+next turn, and can stop at any time. Declare an `Ensures` for the values,
+continuation and deadline of each turn. For a periodic source use
+`Control.Observable.periodicTurn periodMs now cursor` with
+`S := Control.Observable.PeriodicState`. It yields tick indices, starts by
+scheduling without emitting, and retains phase across late calls. Constrain
+the result's state, wake-up and number of emissions to that schedule. A random
+choice uses the "random" effect and `Control.Monad.Effect.Random.index` with an
+inclusive `UInt32` upper bound; its result is `Fin (last.toNat + 1)`. Use real
+draws on due turns. Do not approximate entropy with the clock or tick index.
+These features require a project pinned to Linen with scheduled stream and
+random-effect support. An ordinary collection result is still a collection. The JSON object is only a
 way of returning source fragments. Use standard
 Lean domain types such as Int, String, lists, and domain records. Keep Lean.Json,
 Lean.JsonNumber, serialization classes, and arbitrary wire values out of the Lean
@@ -135,7 +175,7 @@ private def specificationPrompt : String :=
 
 /-- Repair a rejected formalization using its Lean source and the pinned compiler's diagnostics. -/
 private def repairPrompt : String :=
-  "You are the specification repair agent. Your inputs are a rejected Lean contract and the compiler or audit diagnostics. Correct the reported failures. Preserve the domain semantics, required algorithm, and guarantees expressed by the draft. Return the complete corrected formalization.\n\n" ++
+  "You are the specification repair agent. Your inputs are a rejected Lean contract and the compiler or audit diagnostics. Correct the reported failures. Preserve the domain semantics, required algorithm, and guarantees expressed by the draft. If the diagnostics show that the pinned Linen lacks required runtime support, report that a compatible Linen revision must be selected rather than weakening the contract. Return the complete corrected formalization.\n\n" ++
     formalizationInstructions
 
 /-- Core generation receives only the frozen Lean contract in its message. -/
@@ -157,8 +197,12 @@ axioms, unsafe declarations or proof holes. Keep transport out of the core.
 If the result is `Control.Observable B`, `Control.Observable.ofList` emits a list
 in order, `delay milliseconds stream` delays it, `append` concatenates streams,
 and `do` notation (or `>>=`) concatenates an inner observable per emission.
-Build the observable with pure instructions; perform declared effects in the
-outer Eff. Return a proof about the observable described by the contract.
+Build finite observables with pure instructions. For a scheduled source, use
+the checked clock and cursor to compute one `Control.Observable.Step`. Its
+`mapM` samples the emissions in order and preserves the schedule. Perform
+declared effects in the outer Eff. `Random.index last` draws a `Fin` index
+inclusively up to the supplied UInt32 bound. Return a proof of the declared
+postcondition; do not sleep or loop for the lifetime of the subscription.
 "#
 
 /-- Adapter generation receives the same frozen contract, without the core or intent. -/
@@ -173,6 +217,10 @@ Respect the types and ordering of inputs and outputs. Codec input and output dec
 must reconstruct the corresponding proofs. Keep all JSON and protocol handling here.
 Use ArgumentCodec.none for Unit and ArgumentCodec.pair to compose positional
 arguments. ArgumentCodec.one takes the Lean type, as in `ArgumentCodec.one (List Item)`.
+For scheduled Cells, the ordinary arguments (if any) precede the clock `Nat`
+and `Control.Observable.Cursor S`, each as a separate positional argument.
+Use the standard JSON instances of the cursor and step, and check any
+postcondition before constructing the typed output witness.
 Use ArgumentCodec.refine to validate input. The order of the adapter arguments is
 `Codecs.withArguments (sig := signature) contractRef codecRef arguments encodeOutput decodeOutput`.
 The output encoder has type `(input : signature.Input) → signature.Output input → Json`
@@ -203,6 +251,13 @@ expected results. The host executes the examples and requires all results to mat
 For an Observable Cell the standalone call returns its finite instructions
 through the wire adapter. Check the serialized sequence including waits,
 duplicate emissions, and the empty stream when applicable.
+For a scheduled Cell, test a start turn and a resumed, due turn using explicit
+clock and cursor arguments. Compare `values`, `state`, and `nextCallAt`. Check
+that random sources actually request a fresh random index on due turns. For a
+nondeterministic result supply `expectedOneOf` instead of `expected`, listing
+one to 32 complete acceptable JSON results. Choose a small input domain when
+you can. A turn that schedules without drawing should still have an exact
+expected result.
 "#
 
 /-- Each role accepts only its phase inputs and has a dedicated response type. -/
@@ -256,8 +311,13 @@ def Formalization.source (spec : Formalization) : String := Id.run do
   let row := match spec.effects with
     | .pure => "[]"
     | .currentDirectory => "[Control.Monad.Effect.FileSystem.CurrentDirectory]"
-  let observableImport := if spec.observable.getD false then "import Linen.Control.Observable\n" else ""
-  return "import Linen.System.Cell\n" ++ observableImport ++ "\nnamespace Cell\nopen System.Cell\n\n" ++
+    | .random => "[Control.Monad.Effect.Random]"
+  let observableImport := if spec.observable.getD false || spec.scheduled.getD false then
+    "import Linen.Control.Observable\n" else ""
+  let randomImport := match spec.effects with
+    | .random => "import Linen.Control.Monad.Effect.Random\n"
+    | _ => ""
+  return "import Linen.System.Cell\n" ++ observableImport ++ randomImport ++ "\nnamespace Cell\nopen System.Cell\n\n" ++
     spec.definitions.getD "" ++ "\n\n" ++
     "abbrev shape : System.Cell.Signature where\n" ++ condition "Input" spec.input ++
     condition "Output" spec.output ++ s!"  effects := {row}\n\n" ++

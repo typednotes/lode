@@ -10,6 +10,13 @@ Releases before 0.5.1 are described in their git tags and in `docs/release-*.md`
 ### Added
 
 - Root `run.sh` menu and `run.toml` defaults for local builds, tests and examples.
+- Author standalone random Cells and indefinite scheduled sources. Review
+  probes can check bounded sets of random outcomes.
+
+### Changed
+
+- Pin Lode, scaffolded projects, and the image cache to
+  [Linen 6.1.0](https://github.com/typednotes/linen/tree/v6.1.0).
 
 ## [0.9.0] — 2026-12-10
 

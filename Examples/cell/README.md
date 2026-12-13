@@ -31,6 +31,32 @@ returned. Linen provides a read-only effect for the immediate entries of
 the worker's current directory. Run the compiled worker from the directory
 you want it to inspect.
 
+### Run a random stream
+
+Lode's pinned Linen 6.1.0 supports `Random` and scheduled Cells.
+
+```sh
+lake build lode
+printf '%s\n' 'Emit a random choice of iris or cedar once per second until stopped.' |
+  bash Examples/cell/run.sh
+```
+
+Copy the worker path printed by Lode. Build and use the CLI from the pinned
+Linen checkout to follow the scheduled source:
+
+```sh
+(cd .lake/packages/linen && lake build linen)
+.lake/packages/linen/.lake/build/bin/linen cell follow-local /path/to/cell-worker '[]'
+```
+
+The array contains ordinary arguments only. The runner supplies the clock and
+cursor, prints one JSON word per line, and continues until Ctrl-C. The first
+word is due after one second; a late caller skips missed ticks.
+
+For development against a different clean Linen revision, pass `--linen CHECKOUT`.
+
+### Inspect and configure a run
+
 The launcher gives Lode an empty local Git branch and the checkout's pinned
 Lean and Linen resources. It passes your request through the session. Lode
 reports the published commit and the launcher prints the worker path. Without

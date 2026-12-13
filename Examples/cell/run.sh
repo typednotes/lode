@@ -7,9 +7,11 @@ lode="$root/.lake/build/bin/lode"
 linen="$root/.lake/packages/linen"
 model=gpt-6.2-sol
 output_tokens=32768
+output=''
+custom_linen=false
 usage() {
   cat <<HELP
-Usage: bash Examples/cell/run.sh [--output NEW_DIR]
+Usage: bash Examples/cell/run.sh [--output NEW_DIR] [--linen CHECKOUT]
 
 Describe a computation on stdin. Lode uses OpenAI to generate, build and publish a Lean cell.
 On a terminal, enter the specification and press Ctrl-D when finished.
@@ -22,18 +24,34 @@ LODE_MAX_STEPS adds a step cap. Use unlimited to select no step cap.
 LODE_MAX_USD selects a USD limit with the configured input and output token rates.
 
   --output NEW_DIR  Save the run here (default: output/cell.XXXXXX)
+  --linen CHECKOUT  Use this clean Linen checkout's exact HEAD (default: $root/.lake/packages/linen).
   -h, --help        Show this help
 
 Example: printf '%s\n' 'Return the length of the input text.' | bash Examples/cell/run.sh
 HELP
 }
-case ${1:-} in
-  -h|--help) usage; exit 0 ;;
-  --output) [[ $# == 2 && -n "$2" ]] || { usage >&2; exit 2; } ;;
-  '') [[ $# == 0 ]] || { usage >&2; exit 2; } ;;
-  *) usage >&2; exit 2 ;;
-esac
-[[ -x "$lode" && -d "$linen" ]] || { printf 'Run lake build lode first.\n' >&2; exit 1; }
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -h|--help) usage; exit 0 ;;
+    --output)
+      [[ -n "${2:-}" ]] || { usage >&2; exit 2; }
+      output="$2"; shift ;;
+    --linen)
+      [[ -n "${2:-}" ]] || { usage >&2; exit 2; }
+      linen="$2"; custom_linen=true; shift ;;
+    *) usage >&2; exit 2 ;;
+  esac
+  shift
+done
+[[ -x "$lode" ]] || { printf 'Run lake build lode first.\n' >&2; exit 1; }
+[[ -e "$linen/.git" && -f "$linen/Linen/System/Cell/Standalone.lean" ]] ||
+  { printf 'Expected a Linen checkout at %s.\n' "$linen" >&2; exit 1; }
+linen="$(cd "$linen" && pwd -P)"
+linen_rev="$(git -C "$linen" rev-parse HEAD)"
+if $custom_linen && [[ -n "$(git -C "$linen" status --porcelain --untracked-files=normal)" ]]; then
+  printf 'The --linen checkout must be clean so its source matches the generated Git pin: %s\n' "$linen" >&2
+  exit 2
+fi
 [[ -f "$root/.env" ]] || { printf 'Set OPENAI_API_KEY in %s/.env.\n' "$root" >&2; exit 1; }
 if [[ -t 0 ]]; then
   printf 'Describe what the cell should do. Press Ctrl-D when finished.\n' >&2
@@ -51,10 +69,10 @@ model="${model_settings%%$'\n'*}"
 model_key="${model_settings#*$'\n'}"
 unset model_settings
 
-if [[ $# == 2 ]]; then
-  mkdir -p -- "$(dirname -- "$2")"
-  mkdir -- "$2"
-  work="$(cd "$2" && pwd -P)"
+if [[ -n "$output" ]]; then
+  mkdir -p -- "$(dirname -- "$output")"
+  mkdir -- "$output"
+  work="$(cd "$output" && pwd -P)"
 else
   mkdir -p "$root/output"
   work="$(mktemp -d "$root/output/cell.XXXXXX")"
@@ -70,7 +88,6 @@ git -C "$seed" -c user.name=Example -c user.email=example@lode.invalid \
 git clone -q --bare "$seed" "$repo"
 jq -n --arg url "file://$repo" '{source: {$url, branch: "main"}, agent: "cell",
   tools: ["init_cell", "write_cell", "check", "publish"]}' >"$work/session.json"
-linen_rev="$(git -C "$linen" rev-parse HEAD)"
 mkdir -p "$work/cache/linen"
 ln -s "$linen" "$work/cache/linen/$linen_rev"
 

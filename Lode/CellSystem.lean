@@ -10,7 +10,8 @@ open Control.Monad.Effect.FileSystem
 abbrev Effects := Standalone.Effects
 
 /-- Every part of the task must be represented by one of these Lean fields.
-    `CurrentDirectory` grants access to the metadata of immediate entries. -/
+    `CurrentDirectory` grants access to immediate entry metadata. A Linen
+    revision with `[Random]` can supply bounded draws from host entropy. -/
 structure Specification where
   Input : Type
   Output : Input → Type

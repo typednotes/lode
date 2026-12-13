@@ -13,6 +13,12 @@ finite emission/wait description through the generated codec. In a Lun build
 session, declare an observable result with `observable:true` to route its
 emissions to downstream typed cells and let Lun schedule delays.
 
+Standalone Cells pinned to a Linen revision with scheduled sources can also
+return one `Control.Observable.Step` per call. The caller drives the clock
+and continuation, so the worker can keep emitting without an unbounded reply.
+The `[Random]` row permits fresh bounded draws in each due turn. See the
+[random stream walkthrough](../Examples/cell/README.md#run-a-random-stream).
+
 A compiler with access to the signing key can build and package a worker
 from a published session. The target must implement Linen's positional
 JSON-RPC call protocol. Run this in the trusted compiler environment.
@@ -62,7 +68,7 @@ linen cell pack trust.gpg "$FINGERPRINT" worker.cell arm64.json x86_64.json
 ```
 
 Repackage earlier `.cell` archives from their compiler outputs for Linen 6
-and refresh their variant pins. See [Linen Cell archives](https://github.com/typednotes/linen/blob/v6.0.0/docs/cell-packages.md#exchange-a-signed-package-as-a-cell-file).
+and refresh their variant pins. See [Linen Cell archives](https://github.com/typednotes/linen/blob/v6.1.0/docs/cell-packages.md#exchange-a-signed-package-as-a-cell-file).
 
 Exercise all four Lode outputs, including signing and verifying a disposable
 addition worker.

@@ -70,6 +70,10 @@
   Lean domain types. With a Linen revision that supplies `Control.Observable`,
   the typed result can describe a finite ordered stream under the same effect
   contract; standalone examples check its serialized emissions and waits.
+  With a Linen revision supporting scheduled Cells and randomness, an
+  indefinite source returns one typed step per clock/cursor call. Its
+  contract relates the emissions, continuation and next deadline to the
+  current turn. The `[Random]` effect draws a bounded index inside a turn.
   If compilation rejects the draft, a separate formalization
   repair call receives its source and bounded diagnostics. Repeating an
   already rejected draft ends the run with that diagnostic.
@@ -88,7 +92,8 @@
   candidate to the intent and supplies two to five executable examples with
   expected results. Lode runs each example in a fresh working directory,
   populates requested regular-file fixtures for a directory Cell, and
-  compares the worker's JSON-RPC result to the expectation. A rejected review
+  compares the worker's JSON-RPC result to an exact expectation or a bounded
+  set of allowed nondeterministic outcomes. A rejected review
   or a failed example restarts formalization within the same run budget. Only
   an accepted and validated candidate for the current intent is published.
   The host checks session permissions for `init_cell`, `write_cell`,

@@ -241,6 +241,13 @@ bash test/cell_project.sh
 The override leaves `lake-manifest.json` intact. Update the Linen pin once
 the upstream revision is available for clean checkouts and CI.
 
+`bash test/cell_scheduled.sh` exercises random scheduled Cells against the
+pinned Linen checkout. Build Linen's CLI there to also drive the compiled
+worker through three real ticks. To test an unpublished sibling checkout,
+build its CLI and run `LODE_TEST_LINEN=../linen bash test/cell_scheduled.sh`.
+Both runs use scripted model responses. See the
+[provider-backed walkthrough](../Examples/cell/README.md#run-a-random-stream).
+
 ### Lun integration on macOS
 
 The Lun end-to-end job runs on Ubuntu. With Linen 5.0.0 and the Lun revision
